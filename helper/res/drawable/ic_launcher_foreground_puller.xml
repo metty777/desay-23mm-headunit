@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 车身（与助手图标相同） -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M26,62c0,-3 2,-5 5,-5h8l7,-11c1.5,-2.5 4,-4 7,-4h18c3,0 5.5,1.5 7,4l7,11h8c3,0 5,2 5,5v9c0,3 -2,5 -5,5h-76c-3,0 -5,-2 -5,-5z" />
+    <path android:fillColor="#064E3B" android:pathData="M49,48h8v9h-14z M61,48h9c1,0 2,0.5 2.6,1.5l4.4,7.5h-16z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,68m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M70,68m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#064E3B" android:pathData="M40,68m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#064E3B" android:pathData="M70,68m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#FDE047" android:pathData="M28,61h5v4h-5z M81,61h5v4h-5z" />
+    <!-- 扳手（Material "build" 图标，缩放到右上角） -->
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="68.5" android:translateY="19.5">
+        <path android:fillColor="#FDE047"
+            android:pathData="M22.7,19l-9.1,-9.1c0.9,-2.3 0.4,-5 -1.5,-6.9 -2,-2 -5,-2.4 -7.4,-1.3L9,6 6,9 1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1c1.9,1.9 4.6,2.4 6.9,1.5l9.1,9.1c0.4,0.4 1,0.4 1.4,0l2.3,-2.3c0.5,-0.4 0.5,-1.1 0.1,-1.4z" />
+    </group>
+</vector>

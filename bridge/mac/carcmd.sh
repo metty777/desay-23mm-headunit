@@ -1,6 +1,6 @@
 #!/bin/bash
 # carcmd.sh "<command to run on the car as uid 1000>" [timeout_s]
-# Mac → 手机命令队列(10.173.95.223:8090/cgi-bin/push) → 车机取文件小包(BridgeService) → /sdcard/c2/cmd2
+# Mac → 手机命令队列(10.173.95.223:8090/cgi-bin/push) → 车机守护服务(BridgeService) → /sdcard/c2/cmd2
 #   → 守护循环(uid 1000) 执行 → /sdcard/c2d/out → 回传到手机 out.log → Mac 读取(cgi-bin/log)
 #
 # 注意：守护循环把命令的 stdout/stderr 重定向到 /sdcard/c2d/out（FUSE 文件）。
@@ -11,7 +11,7 @@ CMD="$1"; TO="${2:-60}"; B="http://10.173.95.223:8090/cgi-bin"; TOK="__END_$(dat
 # CARCMD_RAW=1：不加管道包装（给"要杀掉守护循环自己"的命令用，见 next_session.sh swap/stop）
 if [ "${CARCMD_RAW:-0}" = "1" ]; then BODY="$CMD
 echo $TOK"; else BODY="{ $CMD; echo \"[rc=\$?]\"; } 2>&1 | cat; echo $TOK"; fi
-# 车上的旧版取文件小包（≤v8）有个 bug：残留的 done 标记会让每条命令读到上一条的输出（输出滞后一条）。
+# 车上的旧版守护服务（≤v8）有个 bug：残留的 done 标记会让每条命令读到上一条的输出（输出滞后一条）。
 # CARCMD_LAG=1 的绕法：先发本条命令，等它被执行完，再发一条"冲刷"命令把它的输出顶出来，然后从日志里取本条的块。
 if [ "${CARCMD_LAG:-0}" = "1" ]; then
   curl -s --max-time 5 "$B/clear" >/dev/null

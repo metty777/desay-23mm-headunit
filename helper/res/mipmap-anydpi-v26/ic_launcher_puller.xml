@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 守护服务的启动图标：绿色底 + 白色小车 + 黄色扳手（与助手的蓝色底 + 星星区分开） -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background_puller" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground_puller" />
+</adaptive-icon>

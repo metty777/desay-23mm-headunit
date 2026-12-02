@@ -61,16 +61,16 @@ import java.util.List;
  * Avalon 车机助手（德赛 23MM 平台）—— 小白友好版
  *
  *  页面 1「应用」：车机上所有能打开的应用，大图标宫格（我装的在前、车机自带在后）；点一下打开，长按出菜单（加白名单 / 应用信息 / 卸载）
- *  页面 2「工具」：防秒删、去沙发管家装应用、修复网络、加白名单、工程模式、安装 APK、取文件小包、帮助
+ *  页面 2「工具」：防秒删、去沙发管家装应用、修复网络、加白名单、工程模式、安装 APK、守护服务、帮助
  *  页面 3「日志」：运行日志 + 高级功能（手动包名加白名单、上传文件）
  *  顶部状态栏：网络是否通、守护进程（uid 1000）是否在跑、防秒删开关
  *
  *  机制：
  *   1) 车机管家每 10 秒把"非系统且不在白名单"的应用静默卸载。两道保险：
  *      a. 「防秒删」= 给车机管家发 com.desaysv.vehicle_monitor.debug (debug=false)，它的卸载开关就关了（仅内存，车机管家进程重启后恢复，所以每次打开助手都会重发）
- *      b. 新装应用 → PACKAGE_ADDED → 立刻调用 WhiteAppsService.addWhiteApp（本页面 + 取文件小包的常驻服务都会做）
+ *      b. 新装应用 → PACKAGE_ADDED → 立刻调用 WhiteAppsService.addWhiteApp（本页面 + 守护服务的常驻服务都会做）
  *   2) 冷启动后 OEM 防火墙（iptables 默认 OUTPUT DROP）默认开启，所有第三方应用都"没网"。守护进程负责关它；
- *      「修复网络」= 让小包写 /sdcard/c2/netfix 标记，守护循环 2 秒内重新关闭防火墙并探测外网。
+ *      「修复网络」= 让守护服务写 /sdcard/c2/netfix 标记，守护循环 2 秒内重新关闭防火墙并探测外网。
  */
 public class MainActivity extends Activity implements Sink {
     static final String TAG = "AvalonHelper";
@@ -83,11 +83,11 @@ public class MainActivity extends Activity implements Sink {
     static final String SHAFA_HD = "com.shafa.markethd";
     static final String JIAKECHONG = "com.nenya.jiakechong";
     static final String PULLER_PKG = "com.avalon.puller";
-    /** 让取文件小包把命令桥服务（带"新装应用自动白名单"的接收器）拉起来，不弹界面 */
+    /** 让守护服务把命令桥服务（带"新装应用自动白名单"的接收器）拉起来，不弹界面 */
     static final String ACTION_WAKE = "com.avalon.puller.WAKE";
-    /** 让取文件小包写 /sdcard/c2/netfix 标记 → 守护循环重新关闭防火墙 */
+    /** 让守护服务写 /sdcard/c2/netfix 标记 → 守护循环重新关闭防火墙 */
     static final String ACTION_NETFIX = "com.avalon.puller.NETFIX";
-    /** 让取文件小包把一条命令交给守护循环执行（长按菜单里的"卸载"用） */
+    /** 让守护服务把一条命令交给守护循环执行（长按菜单里的"卸载"用） */
     static final String ACTION_CMD = "com.avalon.puller.CMD";
     private static final String ENGMODE_PKG = "com.desaysv.dsvengmode";
     private static final String ENGMODE_MAIN = "com.desaysv.dsvengmode.activity.MainActivity";
@@ -173,12 +173,12 @@ public class MainActivity extends Activity implements Sink {
         applyGuard();
         wakePuller(false, null, null);
         loadApps(showAll);
-        // AUTO_PULL: 作为"取文件"小包（com.avalon.puller, targetSdk 22 自带存储权限）启动后自动上传内部存储里的文件
+        // AUTO_PULL: 守护服务（com.avalon.puller, targetSdk 22 自带存储权限）以"自动取文件"模式启动时，上传内部存储里的文件
         if (PULLER_PKG.equals(getPackageName())) {
             probeStorage();
             ArrayList<String[]> pairs = Uploader.collectTree("/sdcard/fota_dump");
             for (String p : new String[]{"/sdcard/upload"}) if (new File(p).isFile()) pairs.add(new String[]{p, null});
-            log("取文件小包：待上传 " + pairs.size() + " 个文件");
+            log("守护服务：待上传 " + pairs.size() + " 个文件");
             long total = 0; for (String[] pr : pairs) total += new File(pr[0]).length();
             log("总大小 " + total + " 字节");
             Beacon.send("puller files=" + pairs.size() + " bytes=" + total);
@@ -190,7 +190,7 @@ public class MainActivity extends Activity implements Sink {
         }
     }
 
-    /** 启动小包里的命令桥服务（助手包没声明这个服务，会失败并忽略） */
+    /** 启动守护服务里的命令桥服务（助手包没声明这个服务，会失败并忽略） */
     private void startBridge() {
         try { startService(new Intent(this, BridgeService.class)); Beacon.send("bridge service startService ok"); log("已启动命令桥服务（新装应用会自动加白名单）"); }
         catch (Throwable e) { Beacon.send("startService ex=" + e); log("启动命令桥失败: " + e); }
@@ -367,13 +367,13 @@ public class MainActivity extends Activity implements Sink {
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(0, 0, 0, dp(12));
         ImageView logo = new ImageView(this);
-        int mip = mip("ic_launcher");
+        int mip = mip(PULLER_PKG.equals(getPackageName()) ? "ic_launcher_puller" : "ic_launcher");
         if (mip != 0) logo.setImageResource(mip);
         h.addView(logo, lp(dp(52), dp(52)));
         LinearLayout t = col();
         t.setPadding(dp(12), 0, 0, 0);
-        t.addView(text("Avalon 车机助手", 22, C_TEXT, true));
-        t.addView(text("装应用 · 管应用 · 修网络", 12, C_SUB));
+        t.addView(text(PULLER_PKG.equals(getPackageName()) ? "Avalon 守护服务" : "Avalon 车机助手", 22, C_TEXT, true));
+        t.addView(text("装应用 · 管应用 · 修网络  ·  made by metty", 12, C_SUB));
         h.addView(t, lpw(1f, -2));
         chipNet = chip();
         chipDaemon = chip();
@@ -613,7 +613,7 @@ public class MainActivity extends Activity implements Sink {
                 tool("加白名单", "所有已装应用一次加完", "ic_tool_shield", new WhitelistAll(this)),
                 tool("工程模式", "uid 1000 命令控制台", "ic_tool_eng", new OpenEng(this)),
                 tool("安装 APK", "用文件选择器选安装包", "ic_tool_apk", new PickApk(this)),
-                tool("取文件小包", "启动命令桥 / 自动白名单", "ic_tool_puller", new Launch(this, PULLER_PKG))));
+                tool("守护服务", "命令桥 · 自动白名单 · 自动拉起守护进程", "ic_tool_puller", new Launch(this, PULLER_PKG))));
         inner.addView(toolRow(
                 tool("甲壳虫 ADB 助手", "已装的第三方工具", "ic_tool_apk", new Launch(this, JIAKECHONG)),
                 tool("刷新应用", "重新读取应用列表", "ic_tool_refresh", new LoadApps(this, showAll)),
@@ -757,7 +757,7 @@ public class MainActivity extends Activity implements Sink {
         return 0;
     }
 
-    // ================================================================ 防秒删 / 网络 / 小包
+    // ================================================================ 防秒删 / 网络 / 给守护服务发指令
     boolean guardOn() { return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_GUARD, true); }
 
     /** 告诉车机管家"别再卸载非白名单应用"（它自己的调试开关，仅内存生效） */
@@ -769,7 +769,7 @@ public class MainActivity extends Activity implements Sink {
         } catch (Throwable t) { log("防秒删广播失败: " + t); }
     }
 
-    /** 给取文件小包发指令。netfix=true：写 netfix 标记让守护循环重新关防火墙；cmd 非空：让小包把命令交给守护循环执行 */
+    /** 给守护服务发指令。netfix=true：写 netfix 标记让守护循环重新关防火墙；cmd 非空：让守护服务把命令交给守护循环执行 */
     void wakePuller(boolean netfix, String cmd, String pkg) {
         try {
             String action = netfix ? ACTION_NETFIX : cmd != null ? ACTION_CMD : ACTION_WAKE;
@@ -777,14 +777,14 @@ public class MainActivity extends Activity implements Sink {
             if (cmd != null) i.putExtra("cmd", cmd);
             if (pkg != null) i.putExtra("package", pkg);
             wakePullerSend(i);
-        } catch (Throwable t) { log("通知取文件小包失败: " + t); }
+        } catch (Throwable t) { log("通知守护服务失败: " + t); }
     }
     private void wakePullerSend(Intent i) { sendBroadcast(i); }
 
     void netFix() {
         if (!installed(PULLER_PKG)) {
-            log("❌ 没装「取文件小包」：请先在工程模式控制台运行 sh /sdcard/c2/daemon.sh，或者按帮助里的步骤安装小包");
-            toast("🧰 先装「取文件小包」才能远程修复网络");
+            log("❌ 没装「守护服务」：请先在工程模式控制台运行 sh /sdcard/c2/daemon.sh，或者按帮助里的步骤安装守护服务");
+            toast("🧰 先装「守护服务」才能远程修复网络");
             return;
         }
         wakePuller(true, null, null);
@@ -1015,6 +1015,7 @@ class AppItem {
     CharSequence label = "";
     Drawable icon;
     boolean system, launchable, enabled = true;
+    boolean oem;          // 装在 /data/app、但和系统应用同一张签名证书的厂商应用（按"车机自带"处理）
 }
 
 /* ---------- 顶层具名类（避免匿名类触发 d8 崩溃）---------- */
@@ -1057,7 +1058,9 @@ class LoadApps implements Runnable {
                 ApplicationInfo ai = ri.activityInfo.applicationInfo;
                 it.system = (ai.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
                 it.enabled = ai.enabled && ri.activityInfo.enabled;
-                try { it.label = ri.loadLabel(pm); } catch (Throwable t) { it.label = pkg; }
+                // 名称优先用应用自身的名字（application label）；入口 Activity 的 label 只作兜底
+                try { it.label = ai.loadLabel(pm); } catch (Throwable t) { it.label = null; }
+                if (it.label == null || it.label.length() == 0) try { it.label = ri.loadLabel(pm); } catch (Throwable t) { it.label = null; }
                 if (it.label == null || it.label.length() == 0) it.label = pkg;
                 try { it.icon = ri.loadIcon(pm); } catch (Throwable t) { it.icon = null; }
                 out.add(it);
@@ -1076,6 +1079,7 @@ class LoadApps implements Runnable {
                 }
             }
         } catch (Throwable t) { a.log("读取应用列表失败: " + t); }
+        markOemApps(pm, out);
         // 排序：第三方的在前，同类按名称；用插入排序，避免泛型 Comparator 的桥接方法
         for (int i = 1; i < out.size(); i++) {
             AppItem cur = out.get(i);
@@ -1085,6 +1089,50 @@ class LoadApps implements Runnable {
         }
         a.runOnUiThread(new AppsLoaded(a, out, all));
     }
+    /**
+     * 装在 /data/app、却和某个系统应用用同一张证书签名的包 = 厂商应用（例如被重签后装进模拟器的车机应用，
+     * 或厂家预装到数据区、可单独升级的应用）。这类应用从标志位上看不出是自带的，这里按签名把它们归入"车机自带"。
+     * 自己装的第三方应用（应用商店、本助手）用的是各自的证书，不会命中。
+     */
+    static void markOemApps(PackageManager pm, ArrayList<AppItem> list) {
+        java.util.HashSet<String> oemCerts = new java.util.HashSet<>();
+        HashMap<String, ArrayList<String>> sigs = new HashMap<>();
+        int flag = android.os.Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        try {
+            for (PackageInfo pi : pm.getInstalledPackages(flag)) {
+                if (pi.applicationInfo == null) continue;
+                ArrayList<String> keys = signerKeys(pi);
+                sigs.put(pi.packageName, keys);
+                if ((pi.applicationInfo.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) oemCerts.addAll(keys);
+            }
+        } catch (Throwable t) {
+            Log.i(MainActivity.TAG, "读取签名失败，跳过厂商应用识别: " + t);
+            return;
+        }
+        int n = 0;
+        for (AppItem it : list) {
+            if (it.system) continue;
+            ArrayList<String> keys = sigs.get(it.pkg);
+            if (keys == null) continue;
+            for (String k : keys) {
+                if (oemCerts.contains(k)) { it.system = true; it.oem = true; n++; break; }
+            }
+        }
+        Log.i(MainActivity.TAG, "按签名归入车机自带的厂商应用 " + n + " 个");
+    }
+
+    /** 包的签名证书指纹列表（当前生效的证书；取不到就返回空表） */
+    static ArrayList<String> signerKeys(PackageInfo pi) {
+        ArrayList<String> r = new ArrayList<>();
+        android.content.pm.Signature[] arr = null;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) arr = pi.signingInfo.getApkContentsSigners();
+            else if (pi.signatures != null) arr = pi.signatures;
+        } catch (Throwable ignore) {}
+        if (arr != null) for (android.content.pm.Signature x : arr) r.add(Integer.toHexString(x.hashCode()));
+        return r;
+    }
+
     static boolean before(AppItem x, AppItem y) {
         if (x.system != y.system) return !x.system;
         if (x.launchable != y.launchable) return x.launchable;
@@ -1151,7 +1199,7 @@ class Uninstall implements Runnable {
         if (a.installed(MainActivity.PULLER_PKG)) {
             a.wakePuller(false, "cmd package uninstall " + item.pkg, item.pkg);
             a.log("🗑️ 已交给守护进程卸载 " + item.pkg + "（2 秒内执行）");
-        } else a.toast("😅 无法卸载：车机没有卸载确认界面，也没装「取文件小包」");
+        } else a.toast("😅 无法卸载：车机没有卸载确认界面，也没装「守护服务」");
     }
 }
 
@@ -1191,7 +1239,7 @@ class Launch implements Runnable {
     Launch(MainActivity a, String pkg) { this.a = a; this.pkg = pkg; }
     @Override public void run() {
         if (MainActivity.PULLER_PKG.equals(pkg) && !MainActivity.PULLER_PKG.equals(a.getPackageName())) {
-            // 顺便让小包把常驻服务拉起来（新装应用自动白名单）
+            // 顺便让守护服务把常驻服务拉起来（新装应用自动白名单）
             a.wakePuller(false, null, null);
         }
         a.launchPkg(pkg);
@@ -1302,7 +1350,8 @@ class ShowHelp implements Runnable {
             "⚠️ 注意\n" +
             "· 不要在驾驶时操作\n" +
             "· 工程模式里有烧机、刷底层固件、EOL、恢复出厂等危险项，不要碰\n" +
-            "· 防秒删在车机管家进程重启后会失效，重新打开助手即可";
+            "· 防秒删在车机管家进程重启后会失效，重新打开助手即可\n\n" +
+            "✍️ made by metty";
     @Override public void run() {
         final Dialog d = new Dialog(a);
         ScrollView sv = new ScrollView(a);

@@ -21,8 +21,8 @@ import java.net.URL;
 import java.util.ArrayList;
 
 /**
- * 车机侧桥接服务（只装在"取文件小包"com.avalon.puller 里，targetSdk 22 自带存储权限）。约定：
- *   /sdcard/c2/cmd2   ← 本服务写（小包建的目录），内容每次不同；守护循环只读它
+ * 车机侧桥接服务（只装在"守护服务"com.avalon.puller 里，targetSdk 22 自带存储权限）。约定：
+ *   /sdcard/c2/cmd2   ← 本服务写（守护服务建的目录），内容每次不同；守护循环只读它
  *   /sdcard/c2d/out   ← 守护循环(uid 1000)写命令输出；/sdcard/c2d/done 标记完成；/sdcard/c2d/hb 心跳
  *   /sdcard/c2/netfix ← 助手界面点"修复网络"时写这个标记，守护循环 2 秒内重新关闭防火墙
  * 守护脚本的状态通过系统属性发布（助手界面读取）：debug.avalon.hb 心跳、debug.avalon.net 外网探测、debug.avalon.ver 版本
@@ -140,7 +140,7 @@ public class BridgeService extends Service {
         fo.close();
     }
 
-    /** 写一个标记文件让守护循环处理（小包有存储权限，助手包没有） */
+    /** 写一个标记文件让守护循环处理（守护服务有存储权限，助手包没有） */
     static void flag(File f) throws IOException {
         File d = f.getParentFile();
         if (d != null) d.mkdirs();

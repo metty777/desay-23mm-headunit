@@ -6,7 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 /**
- * 无障碍服务（装在取文件小包 com.avalon.puller 里）：让守护进程在冷启动后也能自己起来，不用再手动进控制台敲命令。
+ * 无障碍服务（装在守护服务 com.avalon.puller 里）：让守护进程在冷启动后也能自己起来，不用再手动进控制台敲命令。
  * 逻辑：每分钟看一次守护心跳 /sdcard/c2d/hb；超过 120 秒没跳，就自动：
  *   打开工程模式主菜单 → 点「以太网检测」→ 在输入框填 "sh /sdcard/c2/daemon.sh" → 点「运行」→ 回桌面
  * 工程模式（uid 1000）的命令页不导出，第三方应用拉不起来，只能这样用无障碍点进去。

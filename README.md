@@ -10,13 +10,14 @@
 [![helper](https://img.shields.io/badge/helper-Java%20%C2%B7%20no%20Gradle-F97316?style=flat-square)](helper/README.md)
 [![attempts](https://img.shields.io/badge/attempts-39%20documented-22C55E?style=flat-square)](README.md#-4-尝试记录)
 [![root](https://img.shields.io/badge/root-not%20required-8B98A5?style=flat-square)](README.md#-46--不建议再投入的方向)
-[![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![source](https://img.shields.io/badge/source-not%20open--sourced%20yet-8B98A5?style=flat-square)](README.md#-许可证)
 
 </div>
 
 > 🎯 丰田中国 8155 车机（德赛西威 **23MM** 平台，Android 11）安装第三方 APK 的研究记录与工具。
 > 📝 记录于 2024 款亚洲龙（固件 `04.77_251208_C1_hk_128`）。同平台的凯美瑞等车型机制相同。
 > 🧑‍🤝‍🧑 车主 + 两轮 AI 协作，从「一个 App 都装不上」到「沙发管家里随便点，装完就能用」。
+> ✍️ **made by metty**
 
 本仓库只收录**与安装第三方 APK 有关**的内容：可行路径、工具源码，以及我们试过的**所有**方法——成功的和失败的（失败的写得特别详细，因为踩坑记录比成功经验更值钱 💸）。整件事是怎么一步步发生的，见下面的 [🏆 里程碑时间线](#-里程碑时间线这一切是怎么发生的)。
 固件解密、密钥、车机系统文件、第三方安装包都不在仓库里。
@@ -87,7 +88,7 @@
 
 **🧰 2026-12-01 ~ 12-02：从"能在车上跑代码"到"在电脑上远程操作"**
 
-从拉回的 `DsvEngMode.apk` 里读出「以太网检测」页其实是一个 uid 1000 的命令控制台（以 system 身份 `Runtime.exec`）。助手一个 `startActivity` 就能打开它，在里面启动一个守护循环，再配合取文件小包和手机上的 HTTP 队列，做成命令桥。之后安装、授权、查状态都不用再碰车机屏幕。
+从拉回的 `DsvEngMode.apk` 里读出「以太网检测」页其实是一个 uid 1000 的命令控制台（以 system 身份 `Runtime.exec`）。助手一个 `startActivity` 就能打开它，在里面启动一个守护循环，再配合守护服务和手机上的 HTTP 队列，做成命令桥。之后安装、授权、查状态都不用再碰车机屏幕。
 
 **🤖 2026-12-02 ~ 12-03：把它变成"普通人能用"**
 
@@ -184,8 +185,8 @@
 它是怎么做到「不用查包名」的：
 
 - 🛡️ **防秒删** = 给车机管家发它自己的调试广播（`debug=false`），卸载逻辑整个停掉。只在内存里生效，所以助手每次打开、每次装新应用都会重发一次。
-- ⚡ **自动白名单** = 应用装好的一瞬间（`PACKAGE_ADDED`），助手界面和取文件小包里的常驻服务都会立刻调用 `WhiteAppsService.addWhiteApp`。
-- 📶 **修复网络** = 取文件小包写一个 `/sdcard/c2/netfix` 标记，守护循环看到就把防火墙开关 `0 → 1` 切一次。
+- ⚡ **自动白名单** = 应用装好的一瞬间（`PACKAGE_ADDED`），助手界面和守护服务里的常驻服务都会立刻调用 `WhiteAppsService.addWhiteApp`。
+- 📶 **修复网络** = 守护服务写一个 `/sdcard/c2/netfix` 标记，守护循环看到就把防火墙开关 `0 → 1` 切一次。
 
 ---
 
@@ -227,19 +228,19 @@
 | 19 | 控制台直接 `pm install` | ❌ | system_app 域不允许执行 `app_process`，`pm/am/cmd` 都起不来 |
 | 20 | U 盘直装（社区工具「阿巴阿巴辅助」的做法：扫描 `/mnt/media_rw/usb0` 后 `pm install`） | ❌（本车未复现） | 本车 uid 1000 读 U 盘被 SELinux 拒绝（EACCES），且 `pm` 不可用。可能与固件版本或 USB 口有关 |
 | 21 | 助手用文件选择器选 APK 安装 | ❌ | 车机没有 DocumentsUI，`ACTION_OPEN_DOCUMENT` 无处可去 |
-| 22 | 取文件 | ✅ | 车机没有文件选择器，另做一个 targetSdk 22 的「取文件小包」（安装即有存储权限），从应用专属外部目录上传 |
+| 22 | 取文件 | ✅ | 车机没有文件选择器，另做一个 targetSdk 22 的后台组件（安装即有存储权限），从应用专属外部目录上传。它当时叫「取文件小包」，后来功能扩展成命令桥 + 自动白名单 + 自动拉起守护进程，改名为「守护服务」（包名仍是 `com.avalon.puller`） |
 
 ### 4.3 第三轮（2026-12-02）：远程化与自动化 🔗
 
 | # | 方法 | 结果 | 说明 |
 |---|---|---|---|
-| 23 | 🏆 **命令桥**（手机 HTTP 队列 ↔ 车机小包 ↔ uid 1000 守护进程 ↔ 电脑脚本） | ✅ | 之后所有操作都在电脑上远程完成，不再需要在车机屏幕上点 |
+| 23 | 🏆 **命令桥**（手机 HTTP 队列 ↔ 车机守护服务 ↔ uid 1000 守护进程 ↔ 电脑脚本） | ✅ | 之后所有操作都在电脑上远程完成，不再需要在车机屏幕上点 |
 | 24 | 守护进程里直接跑 `cmd` 工具 | ✅ | 报错 `Failed transaction` 的根因：SELinux 不允许 system_server 接收 FUSE 文件描述符；把命令包进管道即可 |
 | 25 | 用 `cmd package install-create/write/commit` 安装 | ✅ | 绕开 `pm`，守护进程可自行安装/升级助手，不再依赖 SOTA |
 | 26 | 给沙发管家开「允许安装未知应用」 | ✅ | `cmd appops set com.shafa.markethd REQUEST_INSTALL_PACKAGES allow` |
 | 27 | 沙发管家 | ✅ | 车机版可正常安装软件；电视版装错后 UI 不适配 |
 | 28 | 甲壳虫 ADB 助手 | ❌ | 装上了，但对开启 ADB 没有帮助 |
-| 29 | 🏆 **无障碍自动恢复** | ✅ | 守护进程被杀后约 2~3 分钟，小包自动进入工程模式把守护重新拉起（实机验证） |
+| 29 | 🏆 **无障碍自动恢复** | ✅ | 守护进程被杀后约 2~3 分钟，守护服务自动进入工程模式把守护重新拉起（实机验证） |
 | 30 | 数据线 USB ADB | ⏳ | 车机 USB 口默认是主机模式（读 U 盘），切到从设备模式后没有出现授权弹窗。`bridge/mac/usb_adb.sh` 把「切模式 + 预授权电脑公钥 + 起 adbd」合成一步，待验证 |
 | 31 | Android 11 自带的无线调试（配对码） | ❌ | 配对码只广播给持有系统签名权限的应用，全车只有 shell 包有，收不到 |
 | 32 | 开机自动的无线 ADB（持久化 `persist.adb.tcp.port`） | ❌ | 该属性只有 adbd/init 能设，需要 root |
@@ -278,7 +279,7 @@
 | 目录 | 内容 |
 |---|---|
 | `gateway/` | 📡 车机网关（Go）：DNS 劫持、HTTPS 拦截、伪造 SOTA「检查更新」响应。在网关手机上以 root 运行。见 [`gateway/README.md`](gateway/README.md) |
-| `helper/` | 🤖 车机端助手（`com.autoai.appstore`）与取文件小包（`com.avalon.puller`）的源码，无 Gradle，一条脚本构建；SOTA 通道的载荷。见 [`helper/README.md`](helper/README.md) |
+| `helper/` | 🤖 车机端助手（`com.autoai.appstore`）与守护服务（`com.avalon.puller`）的源码，无 Gradle，一条脚本构建；SOTA 通道的载荷。见 [`helper/README.md`](helper/README.md) |
 | `bridge/` | 🔗 命令桥：手机侧 CGI 脚本、车机侧守护脚本、电脑侧远程命令/推文件/拉文件脚本。见 [`bridge/README.md`](bridge/README.md) |
 | `docs/` | 📸 助手界面截图、仓库横幅（`banner.png` / `social-preview.png`，源文件 `banner.html` / `social.html`） |
 | `README.md` | 本文件 |
@@ -295,7 +296,7 @@
 2. 🚗 **车机连热点**，打开车机管家 → 检查更新 → 「功能介绍」出现【更新】→ 点击。等几秒，助手即已静默安装。
 3. 🎙️ **语音说「打开应用商店」**，助手界面出现。右上角应显示 `● 防秒删 开`。
 4. 🧰 点「工具」→「工程模式」→ 菜单里进「以太网检测」→ 输入 `id` 回车，应显示 `uid=1000(system)`。
-5. 🔗 输入 `sh /sdcard/c2/daemon.sh` 回车（守护脚本，随取文件小包部署；首次需手动，之后无障碍服务自动做）。再在手机上启动 `bridge/phone/start.sh`，之后用 `bridge/mac/carcmd.sh "<命令>"` 远程操作。
+5. 🔗 输入 `sh /sdcard/c2/daemon.sh` 回车（守护脚本，随守护服务部署；首次需手动，之后无障碍服务自动做）。再在手机上启动 `bridge/phone/start.sh`，之后用 `bridge/mac/carcmd.sh "<命令>"` 远程操作。
 6. 📶 守护进程启动后会立刻关闭防火墙；助手顶部的「守护」胶囊变成绿色即表示成功。以后装应用只需：打开助手 → 沙发管家 → 装。
 
 ---
@@ -323,9 +324,13 @@
 - AppStoreScan（DSV 商店协议复刻）：对本车不适用，但商店协议分析有参考价值。
 - 平台基本信息来自车机系统文件与升级应用的离线分析。
 
+## 📦 安装包
+
+编译好的安装包放在本仓库的 **Releases**：`AvalonHeadunit-v25.11-apks.7z`（7-Zip，AES-256 加密，连文件名也加密）。密码请向作者 **metty** 索取；解压后是 `AvalonHelper25.apk`（车机助手）和 `AvalonPuller11.apk`（守护服务），先装助手再装守护服务。APK 里的代码已经过混淆处理（R8），反编译无法直接还原源码。
+
 ## 📄 许可证
 
-MIT（见 `LICENSE`）。
+**暂未开源。** 源码不对外发布，对外提供的只有 Releases 里的混淆版安装包。将来如果公开源码，将采用 MIT 许可证（文本见 `LICENSE`，届时生效）。
 
 ## 🎨 横幅与徽章
 

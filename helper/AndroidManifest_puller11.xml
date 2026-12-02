@@ -34,8 +34,8 @@
 
     <application
         android:name="com.avalon.helper.HelperApp"
-        android:label="Avalon取文件小包"
-        android:icon="@mipmap/ic_launcher"
+        android:label="Avalon守护服务"
+        android:icon="@mipmap/ic_launcher_puller"
         android:allowBackup="false"
         android:debuggable="false"
         android:usesCleartextTraffic="true"

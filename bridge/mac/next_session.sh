@@ -4,7 +4,7 @@
 #   swap     把守护循环换成 v4（2 秒轮询、管道输出、防火墙探测+开关切换）；先确认新循环跳了再杀旧的
 #   appops   给沙发管家HD 开"允许安装未知应用"
 #   helper   推送并安装助手 v25（AvalonHelper25.apk，图标宫格界面）
-#   puller   装小包 v11（自动白名单 + 无障碍自启 + 守护脚本 v4）+ 重拉界面 + 开无障碍/SAW
+#   puller   装守护服务 v11（自动白名单 + 无障碍自启 + 守护脚本 v4）+ 重拉界面 + 开无障碍/SAW
 #   stop     杀掉当前守护循环（测无障碍能否在 2~3 分钟内自己把守护拉起来）
 #   usb      切 USB 从设备模式（给 Mac 用数据线做 adb 授权）
 #   adb      Mac 侧等车机出现在 adb devices → 授权后 adb tcpip 5555 → adb connect
@@ -14,7 +14,7 @@ set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"; cd "$DIR"
 STEP="${1:-}"; CAR="10.173.95.65"; PHONE="10.173.95.223:5555"; PB="http://10.173.95.223:8090"
 cmd() { ./carcmd.sh "$1" "${2:-90}"; }
-# 车上旧版小包(≤v8)的桥有"输出滞后一条"的 bug：装好 Puller9 之前用滞后模式，装好后 /tmp/.puller9 存在 → 正常模式
+# 车上旧版守护服务(≤v8)的桥有"输出滞后一条"的 bug：装好 Puller9 之前用滞后模式，装好后 /tmp/.puller9 存在 → 正常模式
 export LAG_WAIT=6
 if [ -f /tmp/.puller9 ]; then export CARCMD_LAG=0; else export CARCMD_LAG=1; fi
 need_car() { [ "${CARCMD_DRY:-0}" = "1" ] && return 0; ping -c1 -W1 $CAR >/dev/null 2>&1 || echo "注意：车机 $CAR 没回 ping（可能屏蔽了 ICMP），继续尝试…"; }
@@ -50,7 +50,7 @@ puller)
   APK="$DIR/../../helper/build/AvalonPuller11.apk"; [ -f "$APK" ] || { echo "先构建：cd helper && KS_PATH=... KS_PASS=... ./build.sh puller"; exit 1; }
   ./carpush.sh "$APK" /data_fota/c2/AvalonPuller11.apk || exit 1
   cmd 'SID=$(cmd package install-create -r | tr -dc 0-9); cat /data_fota/c2/AvalonPuller11.apk | cmd package install-write -S $(stat -c %s /data_fota/c2/AvalonPuller11.apk) $SID base.apk -; cmd package install-commit $SID; cmd activity start -n com.avalon.puller/com.avalon.helper.MainActivity; echo installed-puller11' 12 || true
-  echo "装小包会断桥（桥就跑在小包进程里），等它自己回来…"; wait_bridge || { echo "请在助手「工具」页点「取文件小包」"; exit 1; }
+  echo "装守护服务会断桥（桥就跑在守护服务进程里），等它自己回来…"; wait_bridge || { echo "请在助手「工具」页点「守护服务」"; exit 1; }
   touch /tmp/.puller9; export CARCMD_LAG=0   # Puller9 起桥已修，之后用正常模式
   cmd 'cmd appops set com.avalon.puller SYSTEM_ALERT_WINDOW allow; NEW=com.avalon.puller/com.avalon.helper.AutoService; CUR=$(cmd settings get secure enabled_accessibility_services | tr -d "\r"); case "$CUR" in *AutoService*) echo "already enabled: $CUR";; ""|null) cmd settings put secure enabled_accessibility_services $NEW;; *) cmd settings put secure enabled_accessibility_services "$CUR:$NEW";; esac; cmd settings put secure accessibility_enabled 1; echo "a11y=$(cmd settings get secure enabled_accessibility_services)"; cmd package list packages --show-versioncode | grep -E "avalon"' 60
   echo "等 10 秒看无障碍服务有没有连上（trigger.log 会写 AUTO 无障碍服务已连接）…"; sleep 10
