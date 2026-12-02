@@ -5,11 +5,11 @@
 **脱离 root、不换系统，给丰田 8155 车机装上任意 App 的研究记录与工具**
 
 [![platform](https://img.shields.io/badge/platform-Android%2011%20%C2%B7%20DSV%2023MM-3B82F6?style=flat-square)](#-1-为什么这台车这么难装第三方应用)
-[![car](https://img.shields.io/badge/car-Toyota%20Avalon%202024%20%C2%B7%20SA8155P-EF4444?style=flat-square)](#-2-最终可行的路径)
+[![car](https://img.shields.io/badge/car-Toyota%20Avalon%202024%20%C2%B7%20SA8155P-EF4444?style=flat-square)](#️-2-最终可行的路径)
 [![gateway](https://img.shields.io/badge/gateway-Go%201.21%2B-00ADD8?style=flat-square)](source/gateway/README.md)
 [![helper](https://img.shields.io/badge/helper-Java%20%C2%B7%20no%20Gradle-F97316?style=flat-square)](source/helper/README.md)
 [![attempts](https://img.shields.io/badge/attempts-39%20documented-22C55E?style=flat-square)](#-4-尝试记录)
-[![root](https://img.shields.io/badge/root-not%20required-8B98A5?style=flat-square)](#-46--不建议再投入的方向)
+[![root](https://img.shields.io/badge/root-not%20required-8B98A5?style=flat-square)](#46--不建议再投入的方向)
 [![apk](https://img.shields.io/badge/apk-ready%20to%20install-F97316?style=flat-square)](#-如何使用下载--安装--使用)
 
 </div>
@@ -24,6 +24,32 @@
 固件解密、密钥、车机系统文件、第三方安装包都不在仓库里。
 
 ![助手的应用页](docs/screenshot_apps.png)
+
+## 📑 目录
+
+- [⚠️ 免责声明（认真版，就这一段是严肃的）](#️-免责声明认真版就这一段是严肃的)
+- [🏆 里程碑时间线：这一切是怎么发生的](#-里程碑时间线这一切是怎么发生的)
+- [🤔 1. 为什么这台车这么难装第三方应用](#-1-为什么这台车这么难装第三方应用)
+- [🛣️ 2. 最终可行的路径](#️-2-最终可行的路径)
+- [🧑‍🔧 3. 助手怎么用（新手三步）](#-3-助手怎么用新手三步)
+- [🧪 4. 尝试记录](#-4-尝试记录)
+  - [4.1 第一轮（2026-11-28 ~ 11-30）：网络侧与 WebView 🕸️](#41-第一轮2026-11-28--11-30网络侧与-webview-️)
+  - [4.2 第二轮（2026-12-01）：SOTA 通道打通 🎉](#42-第二轮2026-12-01sota-通道打通-)
+  - [4.3 第三轮（2026-12-02）：远程化与自动化 🔗](#43-第三轮2026-12-02远程化与自动化-)
+  - [4.4 第四轮（2026-12-03）：小白友好化 🔰](#44-第四轮2026-12-03小白友好化-)
+  - [4.5 🙋 车主自己试过的](#45--车主自己试过的)
+  - [4.6 🚫 不建议再投入的方向](#46--不建议再投入的方向)
+- [📦 5. 仓库内容](#-5-仓库内容)
+- [🧭 6. 复现步骤](#-6-复现步骤)
+- [🧷 7. 已知限制](#-7-已知限制)
+- [🔒 8. 不在本仓库范围内的后续工作](#-8-不在本仓库范围内的后续工作)
+- [🙏 9. 参考](#-9-参考)
+- [🎨 横幅与徽章](#-横幅与徽章)
+- [🚀 如何使用：下载 → 安装 → 使用](#-如何使用下载--安装--使用)
+  - [📥 下载](#-下载)
+  - [🚗 安装](#-安装)
+  - [✅ 日常使用](#-日常使用)
+- [📄 许可证](#-许可证)
 
 ---
 
