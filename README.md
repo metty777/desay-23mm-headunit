@@ -15,9 +15,10 @@
 </div>
 
 > 🎯 丰田中国 8155 车机（德赛西威 **23MM** 平台，Android 11）安装第三方 APK 的研究记录与工具。
-> 📝 记录于 2024 款亚洲龙（固件 `04.77_251208_C1_hk_128`）。同平台的凯美瑞等车型机制相同。
+> 📝 记录于 2024 款亚洲龙 2.5L XLE 尊贵版（固件 `SWX157`）。理应支持同代 8155 车型
 > 🧑‍🤝‍🧑 车主 + 两轮 AI 协作，从「一个 App 都装不上」到「沙发管家里随便点，装完就能用」。
-> ✍️ **made by metty**
+> 💾此项目实测于 SWX157 固件版本，其他版本未实测。如果想稳定复现建议将车机固件升级到 SWX157 版本。
+> ⬆️升级顺序（109-128-150-157），跨版本升级（如 109 直升 157）未实测，建议逐版本升级。本仓库已有 150 和 157 固件包。
 
 本仓库只收录**与安装第三方 APK 有关**的内容：可行路径、工具源码，以及我们试过的**所有**方法——成功的和失败的（失败的写得特别详细，因为踩坑记录比成功经验更值钱 💸）。整件事是怎么一步步发生的，见下面的 [🏆 里程碑时间线](#-里程碑时间线这一切是怎么发生的)。
 📦 **只想直接装上用**：拉到最下面的 [🚀 如何使用](#-如何使用下载--安装--使用)，下载安装包 → 安装 → 使用。
@@ -348,20 +349,7 @@
 
 ## 🙏 9. 参考
 
-- 社区工具「阿巴阿巴辅助」（`com.carprobe.diag`，同平台）：U 盘 + 工程模式安装，其截图给了我们「工程模式控制台可作为 uid 1000 命令终端」的线索。
-- AppStoreScan（DSV 商店协议复刻）：对本车不适用，但商店协议分析有参考价值。
-- 平台基本信息来自车机系统文件与升级应用的离线分析。
-
-## 🎨 横幅与徽章
-
-- 顶部的横幅和 GitHub 社交预览图在 `docs/`，改完 `banner.html` / `social.html` / `banner.css` 后用 Chrome 无头模式重新生成（2 倍分辨率）：
-  ```bash
-  cd docs
-  CH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-  "$CH" --headless=new --no-sandbox --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --window-size=1280,400 --screenshot=banner.png file://$PWD/banner.html
-  "$CH" --headless=new --no-sandbox --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --window-size=1280,640 --screenshot=social-preview.png file://$PWD/social.html
-  ```
-- 社交预览图要在 GitHub 上传才生效：仓库 **Settings → General → Social preview → Upload an image**，选 `docs/social-preview.png`。
+- 车机系统文件与升级应用的离线分析。
 
 ---
 
