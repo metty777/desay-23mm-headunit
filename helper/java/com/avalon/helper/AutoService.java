@@ -40,17 +40,30 @@ public class AutoService extends AccessibilityService {
 
     @Override public void onDestroy() { inst = null; super.onDestroy(); }
 
+    /** 守护心跳停多久算"死了"。守护执行一条长命令时心跳也会停，所以不能设得太短 */
+    static final long STALE_MS = 60000;
+    /** 两次尝试之间的最小间隔（刚失败就马上重试只会反复折腾屏幕） */
+    static final long RETRY_MS = 90000;
+    /** 平时的检查周期。冷启动后防火墙默认开着，越早把守护拉起来第三方应用越早有网 */
+    static final long TICK_MS = 20000;
+
+    /** 系统事件（开机 / 重装）时让服务立刻检查一次，不用等下一个周期 */
+    static void kick() {
+        AutoService s = inst;
+        if (s != null && s.h != null) s.h.post(new AutoTick(s));
+    }
+
     void tick() {
         long age = BridgeLoop.heartbeatAge();
         long now = System.currentTimeMillis();
-        if (age < 120) {
+        if (age * 1000 < STALE_MS) {
             // 守护进程活着：什么都不做
-            h.postDelayed(new AutoTick(this), 60000);
+            h.postDelayed(new AutoTick(this), TICK_MS);
             return;
         }
-        if (now - lastTry < 240000) {
-            // 刚试过还没成功：4 分钟内不重复折腾屏幕
-            h.postDelayed(new AutoTick(this), 30000);
+        if (now - lastTry < RETRY_MS) {
+            // 刚试过还没成功：等一会再试
+            h.postDelayed(new AutoTick(this), TICK_MS);
             return;
         }
         lastTry = now;
@@ -58,7 +71,7 @@ public class AutoService extends AccessibilityService {
         Beacon.send("auto: daemon stale " + age + "s, driving console");
         try { BridgeService.prepare(); } catch (Exception ignore) {}
         new Thread(new AutoDrive(this)).start();
-        h.postDelayed(new AutoTick(this), 60000);
+        h.postDelayed(new AutoTick(this), TICK_MS);
     }
 }
 

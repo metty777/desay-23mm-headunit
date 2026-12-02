@@ -39,6 +39,8 @@ public class TriggerReceiver extends BroadcastReceiver {
         // 命令桥不依赖界面：开机/重装后直接拉起服务（取文件小包里声明了 BridgeService；助手包没声明会失败，忽略）
         try { ctx.startForegroundService(new Intent(ctx, BridgeService.class)); Wl.appendLog(ctx, "TRIGGER 已请求命令桥"); }
         catch (Throwable e) { Wl.appendLog(ctx, "TRIGGER 命令桥启动跳过: " + e); }
+        // 开机 / 重装后守护进程肯定不在了：让无障碍服务立刻检查并自动拉起（平时它每 20 秒才看一次）
+        AutoService.kick();
         new StartUi(ctx, null).run();
     }
 }
