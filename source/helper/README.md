@@ -12,11 +12,11 @@
 
 | 应用 | 工具 | 日志 |
 |---|---|---|
-| ![apps](../docs/screenshot_apps.png) | ![tools](../docs/screenshot_tools.png) | ![log](../docs/screenshot_log.png) |
+| ![apps](../../docs/screenshot_apps.png) | ![tools](../../docs/screenshot_tools.png) | ![log](../../docs/screenshot_log.png) |
 
 | 长按某个应用 |
 |---|
-| ![menu](../docs/screenshot_menu.png) |
+| ![menu](../../docs/screenshot_menu.png) |
 
 * **顶部状态栏**：`● 网络`（外网探测）、`● 守护`（uid 1000 守护进程的心跳，读系统属性 `debug.avalon.hb`）、`● 防秒删`（开关，点一下切换）。
 * **应用**：车机上所有能打开的应用，大图标宫格，「我安装的」在前、「车机自带」在后。点一下打开；长按出菜单：打开 / 加入白名单 / 应用信息 / 卸载（第三方）。右上角「显示全部已安装」会连没有桌面图标的系统组件一起列出来。

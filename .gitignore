@@ -1,12 +1,12 @@
 # 构建产物与签名材料
-gateway/gateway_arm64
-gateway/scripts/*.bak
-helper/build/
+source/gateway/gateway_arm64
+source/gateway/scripts/*.bak
+source/helper/build/
 *.jks
 *.keystore
 *.idsig
-gateway/ca.json
-gateway/www/
+source/gateway/ca.json
+source/gateway/www/
 # 固件 / 密钥 / 抓包 / 第三方安装包一律不入库
 *.zip
 *.bin
