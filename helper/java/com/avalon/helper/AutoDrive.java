@@ -90,7 +90,7 @@ class AutoDrive implements Runnable {
             boolean setOk = et.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
             sleep(300);
             log.append(" 填文本=").append(setOk).append(" 读回=[").append(textOf(firstOfClass(root(s), "android.widget.EditText"))).append(']');
-            AccessibilityNodeInfo btn = byText(s, "启动取文件小包");
+            AccessibilityNodeInfo btn = byText(s, "取文件小包");   // 工具页卡片标题
             log.append(" 找按钮=").append(btn != null);
             boolean c = click(btn);
             sleep(800);

@@ -1,6 +1,7 @@
 #!/system/bin/sh
-B=/data/local/tmp/bridge
+# 清空输出日志和待执行队列（电脑每条命令下发前都会先调一次，避免残留的旧命令被车机逐条执行）
 echo "Content-Type: text/plain"
 echo
-# 清空输出日志与队列
-: > $B/out.log; rm -f $B/queue/cmd-* 2>/dev/null; echo cleared
+: > /data/local/tmp/bridge/out.log
+rm -f /data/local/tmp/bridge/queue/cmd-* 2>/dev/null
+echo cleared

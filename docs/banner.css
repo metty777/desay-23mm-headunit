@@ -1,0 +1,29 @@
+/* 横幅 / 社交预览图共用样式（源文件 banner.html / social.html，用 Chrome 无头模式截图，见 README 的"重新生成横幅"） */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { overflow: hidden; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Color Emoji", sans-serif;
+       background: #0F1419; color: #E6EDF3; position: relative; }
+.glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; right: -200px; top: -420px;
+        background: radial-gradient(circle, rgba(37,99,235,.55) 0%, rgba(37,99,235,0) 60%); }
+.glow2 { position: absolute; width: 700px; height: 700px; border-radius: 50%; left: -260px; bottom: -380px;
+        background: radial-gradient(circle, rgba(34,197,94,.25) 0%, rgba(34,197,94,0) 60%); }
+.grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 64px 64px; }
+.wrap { position: relative; display: flex; align-items: center; height: 100%; padding: 0 84px; gap: 52px; }
+.icon { width: 216px; height: 216px; border-radius: 52px; background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); box-shadow: 0 24px 60px rgba(37,99,235,.45); flex: none; display: flex; align-items: center; justify-content: center; }
+.icon svg { width: 172px; height: 172px; }
+h1 { font-size: 64px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; white-space: nowrap; }
+h1 .hl { color: #60A5FA; }
+.tag { margin-top: 16px; font-size: 27px; color: #B6C2CF; font-weight: 500; white-space: nowrap; }
+.tag b { color: #FDE047; font-weight: 700; }
+.pills { margin-top: 26px; display: flex; gap: 12px; }
+.pill { font-size: 20px; font-weight: 700; padding: 7px 14px; border-radius: 8px; background: #27313C; color: #E6EDF3; white-space: nowrap; }
+.pill span { color: #8B98A5; font-weight: 500; margin-right: 8px; }
+.pill.blue { background: #2563EB; } .pill.blue span { color: #BFDBFE; }
+.pill.green { background: #16A34A; } .pill.green span { color: #BBF7D0; }
+.pill.orange { background: #EA580C; } .pill.orange span { color: #FED7AA; }
+/* 社交预览（1280×640）：竖向居中 */
+body.social { width: 1280px; height: 640px; }
+body.social .wrap { flex-direction: column; justify-content: center; text-align: center; gap: 28px; padding: 0 60px; }
+body.social .icon { width: 200px; height: 200px; }
+body.social h1 { font-size: 72px; }
+body.social .tag { font-size: 32px; white-space: normal; }
+body.social .pills { justify-content: center; flex-wrap: wrap; }

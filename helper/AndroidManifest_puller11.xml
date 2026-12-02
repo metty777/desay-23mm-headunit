@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.avalon.puller"
+    android:versionCode="11"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="22"
+        android:requestLegacyExternalStorage="true" />
+
+    <!-- 车机管家白名单服务（protectionLevel=normal） -->
+    <uses-permission android:name="com.desaysv.vehiclemonitor.WHITE_APPS_SERVICE" />
+    <!-- PackageInstaller 会话安装（车机 PMS 对 createSession 不查 appop，但 targetSdk>=26 要求声明） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- targetSdk 22: 运行时权限机制之前的版本，存储权限在安装时自动授予（车机无授权弹窗、控制台不能跑 pm grant） -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 长按菜单里的"卸载"：走系统卸载确认界面需要这个权限 -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- 应用宫格要列出全部应用：Android 11 的包可见性 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+    <!-- 无障碍服务要从一个后台服务里拉起工程模式界面：Android 10+ 需要 SAW appop 放行后台启动 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- development 级权限：守护进程 cmd package grant 后，应用自己打开无障碍服务 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
+    <application
+        android:name="com.avalon.helper.HelperApp"
+        android:label="Avalon取文件小包"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:debuggable="false"
+        android:usesCleartextTraffic="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name="com.avalon.helper.MainActivity"
+            android:exported="true"
+            android:label="Avalon助手"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 系统解析 ACTION_VIEW(apk 链接/文件) 时出现在"选择应用"里 → 用户点它 = 显式拉起 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- 不带 MIME 的 URL（如 WebView 下载回调转出的 ACTION_VIEW）也能匹配到本应用 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="toyota23mm-ota.desaysv-iov.com" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:pathPattern=".*\.apk" />
+            </intent-filter>
+            <!-- 导航 WebView 里跳 avalonhelper://start 即可拉起（宿主若把非 http 链接交给系统） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="avalonhelper" />
+            </intent-filter>
+        </activity>
+        <service android:name="com.avalon.helper.WlService" android:exported="false" />
+        <service android:name="com.avalon.helper.BridgeService" android:exported="false" />
+        <!-- 无障碍：冷启动后自动进工程模式控制台把守护进程拉起来（见 AutoService） -->
+        <service
+            android:name="com.avalon.helper.AutoService"
+            android:exported="true"
+            android:label="Avalon自动守护"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config" />
+        </service>
+        <!-- 系统事件唤醒：MY_PACKAGE_REPLACED（SOTA 重装时必发）、U盘挂载、语言/时间变化、开机 -->
+        <receiver
+            android:name="com.avalon.helper.TriggerReceiver"
+            android:exported="true"
+            android:directBootAware="true"><!-- 系统事件唤醒：MY_PACKAGE_REPLACED（重装时必发）、开机、语言/时间变化。
+                 注意 U 盘挂载带 data scheme，必须单独放一个 intent-filter，否则不带 data 的广播（开机、指令）都匹配不到 -->
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <!-- 助手包发来的指令（显式广播到本包） -->
+                <action android:name="com.avalon.puller.WAKE" />
+                <action android:name="com.avalon.puller.NETFIX" />
+                <action android:name="com.avalon.puller.CMD" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_MOUNTED" />
+                <data android:scheme="file" />
+            </intent-filter>
+            </receiver>
+    </application>
+</manifest>

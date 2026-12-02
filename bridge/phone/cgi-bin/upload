@@ -1,10 +1,10 @@
 #!/system/bin/sh
+# 车机上传文件：?name=<文件名>，正文落到 in/<文件名>
 B=/data/local/tmp/bridge
-echo "Content-Type: text/plain"
-echo
-# 车机小包上传文件：?name=<文件名>，正文落到 in/
 N=$(echo "${QUERY_STRING:-}" | sed -n 's/.*name=\([^&]*\).*/\1/p')
 [ -z "$N" ] && N="bin-$(date +%s)"
-D=$(echo "$N" | tr -c 'A-Za-z0-9._-' '_')
-head -c "${CONTENT_LENGTH:-0}" > "$B/in/$D.tmp" && mv -f "$B/in/$D.tmp" "$B/in/$D" && chmod 666 "$B/in/$D"
+D=$(printf %s "$N" | tr -c 'A-Za-z0-9._-' '_')
+head -c "${CONTENT_LENGTH:-0}" > "$B/in/$D.tmp" && mv -f "$B/in/$D.tmp" "$B/in/$D"
+echo "Content-Type: text/plain"
+echo
 echo "saved $D $(wc -c < "$B/in/$D")"

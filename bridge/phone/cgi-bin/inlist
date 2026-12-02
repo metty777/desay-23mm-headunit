@@ -1,5 +1,5 @@
 #!/system/bin/sh
-B=/data/local/tmp/bridge
+# 列出车机上传到 in/ 的文件
 echo "Content-Type: text/plain"
 echo
-ls -la $B/in 2>/dev/null
+ls -la /data/local/tmp/bridge/in 2>/dev/null

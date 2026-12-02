@@ -1,5 +1,5 @@
 #!/system/bin/sh
-B=/data/local/tmp/bridge
+# 查看队列里还有几条命令
 echo "Content-Type: text/plain"
 echo
-ls -1 $B/queue 2>/dev/null | wc -l | tr -d ' '
+ls /data/local/tmp/bridge/queue 2>/dev/null | wc -l

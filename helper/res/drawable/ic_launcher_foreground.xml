@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 车身 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M26,62c0,-3 2,-5 5,-5h8l7,-11c1.5,-2.5 4,-4 7,-4h18c3,0 5.5,1.5 7,4l7,11h8c3,0 5,2 5,5v9c0,3 -2,5 -5,5h-76c-3,0 -5,-2 -5,-5z" />
+    <!-- 车窗 -->
+    <path android:fillColor="#1E3A8A" android:pathData="M49,48h8v9h-14z M61,48h9c1,0 2,0.5 2.6,1.5l4.4,7.5h-16z" />
+    <!-- 车轮 -->
+    <path android:fillColor="#FFFFFF" android:pathData="M40,68m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M70,68m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#1E3A8A" android:pathData="M40,68m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#1E3A8A" android:pathData="M70,68m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <!-- 车灯 -->
+    <path android:fillColor="#FDE047" android:pathData="M28,61h5v4h-5z M81,61h5v4h-5z" />
+    <!-- 星星 -->
+    <path android:fillColor="#FDE047" android:pathData="M82,27l2.6,6.4 6.4,2.6 -6.4,2.6 -2.6,6.4 -2.6,-6.4 -6.4,-2.6 6.4,-2.6z" />
+</vector>

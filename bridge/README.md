@@ -19,7 +19,7 @@
 
 | 文件 | 运行位置 | 作用 |
 |---|---|---|
-| `daemon.sh` | 车机（由助手写入 `/sdcard/c2/daemon.sh`，或经命令桥放到 `/data_fota/c2/`） | uid 1000 守护循环：2 秒轮询、命令输出经管道落盘、心跳、防火墙每 30 秒清一次、防重复启动 |
+| `daemon.sh` | 车机（由取文件小包写入 `/sdcard/c2/daemon.sh`，或经命令桥放到 `/data_fota/c2/`） | uid 1000 守护循环 v4：2 秒轮询、命令输出经管道落盘、心跳、防火墙"探测 + 开关切换"每 30 秒一次、`netfix` 标记即时修复、状态发布到 `debug.avalon.*` 属性、防重复启动。与 `helper/java/com/avalon/helper/BridgeService.java` 里的 `DAEMON` 字符串同源（`helper/extract_daemon.py` 抽取） |
 | `phone/start.sh` | 网关手机（root） | 启动 busybox httpd :8090，建好目录 |
 | `phone/cgi-bin/*` | 网关手机 | `cmd`（车机取命令）、`out`（车机回传输出）、`push`（电脑下发命令）、`log`（电脑读输出）、`clear`、`queue`、`upload`/`key`/`inlist`（文件上传通道） |
 | `mac/carcmd.sh` | 电脑 | 远程执行一条命令并打印输出（默认 60 秒超时） |
@@ -27,9 +27,12 @@
 | `mac/next_session.sh <step>` | 电脑 | 上车后的分步脚本：`hb`（心跳）`appops`（给沙发管家授权）`helper`（装助手）`puller`（装小包）`stop`（停守护）`usb`（切 USB 模式）… |
 | `mac/usb_adb.sh` | 电脑 | 尝试开启 USB ADB（切模式 + 预授权电脑公钥 + 起 adbd）；**待验证** |
 
+`phone/` 下的脚本是 2026-12-03 从网关手机上取回的实际运行版本（之前仓库里的是按协议重写的），只补了注释和两处小改进：`push` 先写 `.tmp` 再改名、`clear` 同时清空队列（避免残留的旧命令被车机逐条执行）。2026-12-03 在网关手机（Android 16，root）上做过完整往返验证：Mac → 手机 httpd → 取文件小包 → 守护脚本 v4 → 输出回传，单程 2~3 秒。
+
 ## 启动顺序
 
 1. 车机上：工程模式 →「以太网检测」→ `sh /sdcard/c2/daemon.sh`（首次需要；之后小包的无障碍服务会自动做这件事）。
+   启动后它会：立刻关一次防火墙（`setprop vendor.sviptables.clear 0` 再 `1`）、发布心跳到系统属性 `debug.avalon.hb`（助手界面顶部「守护运行中」读的就是它）。
 2. 手机上：`sh /data/local/tmp/bridge/start.sh`。
 3. 电脑上（把脚本里的手机地址 `10.173.95.223` 改成你的）：
    ```bash
@@ -56,3 +59,4 @@ carpull.sh /data_fota/ota_log/x.zip out.zip       # 拉文件（≤1.5MB）
 - **`pkill -f` 自杀**：在 adb shell 里 `pkill -f daemon.sh` 会匹配到自己的命令行，用 `[d]aemon` 这类写法或按 pid 杀。
 - **大文件**：几十 KB 的 base64 塞进命令在车机的 shell 里要跑一分多钟，大文件走手机的 HTTP 静态目录（`carcmd.sh 'curl -o … http://<手机>:8090/pk/x.apk'`）。
 - **手机地址**：手机在热点上的地址变了，要同时改 `carcmd.sh` 和助手里的 `BridgeService`（或写 `/sdcard/c2/base.txt`）。
+- **防火墙"清了又回来"**：init 的 `on property:vendor.sviptables.clear=1` 只在属性值变化时触发，属性已经是 `1` 时再设一次不会重新清规则。守护脚本 v4 改成先设 `0` 再设 `1`，并且每 30 秒用 `curl` 探测一次外网，不通就再清一次；助手界面的「修复网络」则是让小包写 `/sdcard/c2/netfix` 标记，守护循环 2 秒内处理。

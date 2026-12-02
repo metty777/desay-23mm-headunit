@@ -1,8 +1,9 @@
 #!/system/bin/sh
-B=/data/local/tmp/bridge
+# 电脑下发命令：正文即命令文本 → 入队（先写 .tmp 再改名，避免车机取到半截）
+Q=/data/local/tmp/bridge/queue
+mkdir -p "$Q"
+f="$Q/cmd-$(date +%s)-$$"
+head -c "${CONTENT_LENGTH:-0}" > "$f.tmp" && mv -f "$f.tmp" "$f" && chmod 666 "$f"
 echo "Content-Type: text/plain"
 echo
-# Mac 下发命令：正文即命令文本 → 入队
-f=$B/queue/cmd-$(date +%s)-$$
-head -c "${CONTENT_LENGTH:-0}" > "$f.tmp" && mv -f "$f.tmp" "$f" && chmod 666 "$f"
-echo "queued $(basename "$f")"
+echo queued
