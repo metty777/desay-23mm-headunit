@@ -750,8 +750,28 @@ public class MainActivity extends Activity implements Sink {
                 c.setRequestMethod("GET");
                 int code = c.getResponseCode();
                 if (code >= 200 && code < 400) return 1;
-            } catch (Throwable ignore) {
+                Log.i(TAG, "netProbe " + u + " -> HTTP " + code);
+            } catch (Throwable e) {
+                Log.i(TAG, "netProbe " + u + " -> " + e);
             } finally { if (c != null) c.disconnect(); }
+        }
+        // HTTP 都不通时再看 TCP 能否连上（优先 IPv4）。防火墙开着时任何连接都会被丢弃；
+        // 如果 TCP 通而 HTTP 不通，说明问题不在防火墙，也算"有网"，免得界面一直误报没网。
+        try {
+            for (String host : new String[]{"www.qq.com", "connect.rom.miui.com"}) {
+                for (java.net.InetAddress addr : java.net.InetAddress.getAllByName(host)) {
+                    if (!(addr instanceof java.net.Inet4Address)) continue;
+                    java.net.Socket s = new java.net.Socket();
+                    try {
+                        s.connect(new java.net.InetSocketAddress(addr, 80), 3000);
+                        return 1;
+                    } catch (Throwable e) {
+                        Log.i(TAG, "netProbe tcp " + addr + " -> " + e);
+                    } finally { try { s.close(); } catch (Exception ignore) {} }
+                }
+            }
+        } catch (Throwable e) {
+            Log.i(TAG, "netProbe dns -> " + e);
         }
         try { Thread.sleep(300); } catch (Exception ignore) {}
         return 0;
@@ -1261,8 +1281,12 @@ class NetFix implements Runnable {
 
 class NetProbe implements Runnable {
     private final MainActivity a;
-    NetProbe(MainActivity a) { this.a = a; }
+    private final long delayMs;
+    NetProbe(MainActivity a) { this(a, 0); }
+    /** delayMs > 0：先等一会儿再探测（用于周期性重探）。必须放在后台线程里跑：主线程不允许联网 */
+    NetProbe(MainActivity a, long delayMs) { this.a = a; this.delayMs = delayMs; }
     @Override public void run() {
+        if (delayMs > 0) try { Thread.sleep(delayMs); } catch (Exception ignore) { return; }
         int r = MainActivity.netProbe();
         if (r == 1) { a.netFail = 0; a.netState = 1; }
         else { a.netFail++; if (a.netFail >= 2) a.netState = 0; else if (a.netFail == 1) a.netState = -1; }
@@ -1279,7 +1303,9 @@ class NetResult implements Runnable {
             a.refreshChips();
             if (r == 1) a.log("🌐 网络正常");
             else a.log("📵 网络不通（防火墙没关，或者车机没连上网）");
-            a.ui.postDelayed(new NetProbe(a), 15000);
+            // 15 秒后在后台线程重探。以前这里用主线程的 Handler 延后执行，导致之后每次探测都因
+            // "主线程不允许联网" 而失败，界面会从第二次起一直显示没网
+            new Thread(new NetProbe(a, 15000)).start();
         }
     }
 }
