@@ -1,0 +1,5 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+ls -la $B/in 2>/dev/null

@@ -1,0 +1,6 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# 清空输出日志与队列
+: > $B/out.log; rm -f $B/queue/cmd-* 2>/dev/null; echo cleared

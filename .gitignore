@@ -1,0 +1,17 @@
+# 构建产物与签名材料
+gateway/gateway_arm64
+gateway/scripts/*.bak
+helper/build/
+*.jks
+*.keystore
+*.idsig
+gateway/ca.json
+gateway/www/
+# 固件 / 密钥 / 抓包 / 第三方安装包一律不入库
+*.zip
+*.bin
+*.img
+*.pcap
+*.log
+capture/
+.DS_Store

@@ -1,0 +1,7 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# Mac 读取输出：?N 为读取末尾的字节数（默认 65536）
+N=${QUERY_STRING:-65536}; echo "$N" | grep -q -E '^[0-9]+$' || N=65536
+tail -c "$N" $B/out.log 2>/dev/null

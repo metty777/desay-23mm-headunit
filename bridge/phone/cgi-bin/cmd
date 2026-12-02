@@ -1,0 +1,8 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# 车机小包轮询：取最早入队的一条命令并删除；没有则返回空
+f=$(ls -1tr $B/queue/cmd-* 2>/dev/null | head -1)
+[ -n "$f" ] && cat "$f" && rm -f "$f"
+exit 0

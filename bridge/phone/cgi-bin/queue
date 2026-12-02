@@ -1,0 +1,5 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+ls -1 $B/queue 2>/dev/null | wc -l | tr -d ' '

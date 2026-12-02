@@ -1,0 +1,12 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# 车机小包回传命令输出：追加到 out.log，用 BEGIN/END 包起来便于 Mac 按标记截取
+{
+  echo "=====BEGIN $(date '+%m-%d %H:%M:%S')"
+  head -c "${CONTENT_LENGTH:-0}"
+  echo
+  echo "=====END"
+} >> $B/out.log
+echo "ok"

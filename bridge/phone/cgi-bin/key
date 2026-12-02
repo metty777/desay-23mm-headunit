@@ -1,0 +1,8 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# 小文件投递（通用）：正文落到 in/<时间戳>.txt
+N="in-$(date +%Y%m%d-%H%M%S)-$$.txt"
+head -c "${CONTENT_LENGTH:-0}" > "$B/in/$N" && chmod 666 "$B/in/$N"
+echo "saved $N"

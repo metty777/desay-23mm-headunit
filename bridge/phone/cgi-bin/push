@@ -1,0 +1,8 @@
+#!/system/bin/sh
+B=/data/local/tmp/bridge
+echo "Content-Type: text/plain"
+echo
+# Mac 下发命令：正文即命令文本 → 入队
+f=$B/queue/cmd-$(date +%s)-$$
+head -c "${CONTENT_LENGTH:-0}" > "$f.tmp" && mv -f "$f.tmp" "$f" && chmod 666 "$f"
+echo "queued $(basename "$f")"
