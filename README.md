@@ -8,7 +8,8 @@
 [![car](https://img.shields.io/badge/car-Toyota%20Avalon%202024%20%C2%B7%20SA8155P-EF4444?style=flat-square)](#-2-最终可行的路径)
 [![gateway](https://img.shields.io/badge/gateway-Go%201.21%2B-00ADD8?style=flat-square)](source/gateway/README.md)
 [![helper](https://img.shields.io/badge/helper-Java%20%C2%B7%20no%20Gradle-F97316?style=flat-square)](source/helper/README.md)
-[![attempts](https://img.shields.io/badge/attempts-39%20documented-22C55E?style=flat-square)](#-4-尝试记录)
+[![attempts](https://img.shields.io/badge/attempts-40%20documented-22C55E?style=flat-square)](#-4-尝试记录)
+[![license](https://img.shields.io/badge/license-MIT-0EA5E9?style=flat-square)](#-许可证)
 [![root](https://img.shields.io/badge/root-not%20required-8B98A5?style=flat-square)](#46--不建议再投入的方向)
 [![apk](https://img.shields.io/badge/apk-ready%20to%20install-F97316?style=flat-square)](#-如何使用下载--安装--使用)
 
@@ -17,8 +18,13 @@
 > 🎯 丰田中国 8155 车机（德赛西威 **23MM** 平台，Android 11）安装第三方 APK 的研究记录与工具。
 > 📝 记录于 2024 款亚洲龙 2.5L XLE 尊贵版（固件 `SWX157`）。理应支持同代 8155 车型
 > 🧑‍🤝‍🧑 车主 + 两轮 AI 协作，从「一个 App 都装不上」到「沙发管家里随便点，装完就能用」。
-> 💾此项目实测于 SWX157 固件版本，其他版本未实测。如果想稳定复现建议将车机固件升级到 SWX157 版本。
-> ⬆️升级顺序（109-128-150-157），跨版本升级（如 109 直升 157）未实测，建议逐版本升级。本仓库已有 150 和 157 固件包。
+> 💾 本项目实测于 SWX157 固件版本，其他版本未实测。如果想稳定复现，建议先将车机固件升级到 SWX157。
+> ⬆️ 升级顺序为 109 → 128 → 150 → 157；跨版本升级（如 109 直升 157）未实测，建议逐版本升级。作者手上有 150 和 157 两个版本的固件包，按仓库范围不随仓库提供。
+
+> ✋ **写在前面：这是一份初步研究，不是成品**
+> 目前做到的是：不 root、不刷机，在 23MM 平台上**安装任意第三方 APK**，并让它活下来、有网、能远程操作；车机的应用层也搬进了电脑模拟器，方便在桌上调试。
+> 没做到的还很多：真正的 root、不插线的无线 ADB（方案已核实到代码层，等真车验证）、车辆信号的完整读写……
+> 🤝 **开源出来，是希望有更多能人异士一起把它做下去**：欢迎各路大佬提 Issue / PR——尤其是其他车型和固件版本的实测、root 提权、无线 ADB、车辆信号这几条线。踩过的坑都写在下面了，别再踩一遍。
 
 本仓库只收录**与安装第三方 APK 有关**的内容：可行路径、工具源码，以及我们试过的**所有**方法——成功的和失败的（失败的写得特别详细，因为踩坑记录比成功经验更值钱 💸）。整件事是怎么一步步发生的，见下面的 [🏆 里程碑时间线](#-里程碑时间线这一切是怎么发生的)。
 📦 **只想直接装上用**：拉到最下面的 [🚀 如何使用](#-如何使用下载--安装--使用)，下载安装包 → 安装 → 使用。
@@ -43,13 +49,15 @@
 - [📦 5. 仓库内容](#-5-仓库内容)
 - [🧭 6. 复现步骤](#-6-复现步骤)
 - [🧷 7. 已知限制](#-7-已知限制)
-- [🔒 8. 不在本仓库范围内的后续工作](#-8-不在本仓库范围内的后续工作)
-- [🙏 9. 参考](#-9-参考)
+- [💻 8. 在电脑上模拟车机应用层](#-8-在电脑上模拟车机应用层)
+- [🔒 9. 不在本仓库范围内的后续工作](#-9-不在本仓库范围内的后续工作)
+- [🙏 10. 参考](#-10-参考)
 - [🚀 如何使用：下载 → 安装 → 使用](#-如何使用下载--安装--使用)
   - [📥 下载](#-下载)
   - [🚗 安装](#-安装)
   - [✅ 日常使用](#-日常使用)
 - [📄 许可证](#-许可证)
+- [☕ 请作者喝杯咖啡](#-请作者喝杯咖啡)
 
 ---
 
@@ -82,7 +90,9 @@
 ▼
 🧰 2026-12-01 工程模式「以太网检测」= uid 1000 命令控制台 → 2026-12-02 守护循环 + 命令桥 → 之后所有操作都在电脑上远程完成
 ▼
-🤖 2026-12-02 ~ 12-03 自动化：会话安装、无障碍自动恢复、防秒删、防火墙自动关闭、图标化助手
+🧪 2026-12-02 车机应用层搬进电脑模拟器：原厂桌面、工程模式、CarService 都能在电脑上跑 → 助手界面、守护脚本、命令桥先在这里调通再上车
+▼
+🤖 2026-12-02 ~ 12-03 自动化：会话安装、无障碍自动恢复（v18 起移除改静默守护）、防秒删、防火墙自动关闭、图标化助手
 ```
 
 <details>
@@ -119,11 +129,15 @@
 
 **🤖 2026-12-02 ~ 12-03：把它变成"普通人能用"**
 
-会话流式安装（不再依赖 SOTA）、无障碍服务自动把守护进程拉起来、防秒删、防火墙自动关闭、图标化的助手界面。
+会话流式安装（不再依赖 SOTA）、防秒删、防火墙自动关闭、图标化的助手界面；v18 起守护改为纯静默拉起（无障碍自动拉页链已删，不再弹任何页面）。
+
+**🧪 2026-12-02：把车机搬进电脑**
+
+同一时期把车机的应用层搬进了电脑上的 Android 11 模拟器（做法见第 8 节）：原厂桌面、工程模式、CarService 都能在电脑上跑，README 里助手的截图就是在这里拍的。
 
 </details>
 
-> 漏洞探针页面和利用代码本身不在本仓库（见第 8 节）。这里记录的是它做了什么、为什么它是整条链的基石。
+> 漏洞探针页面和利用代码本身不在本仓库（见第 9 节）。这里记录的是它做了什么、为什么它是整条链的基石。
 
 ---
 
@@ -206,7 +220,7 @@
 | 胶囊 | 含义 | 变红了怎么办 |
 |---|---|---|
 | `● 网络` | 每 15 秒探测一次外网 | 点它 → 「修复网络」（让守护进程重新关闭防火墙，2 秒内生效） |
-| `● 守护` | uid 1000 守护进程的心跳 | 「未运行」→ 通常 1 分钟内无障碍服务会自动拉起；等不到再手动：工程模式 →「以太网检测」→ 输入 `sh /sdcard/c2/daemon.sh` |
+| `● 守护` | uid 1000 守护进程的心跳 | 「未运行」→ 守护服务开机后静默自动拉保活心跳（不弹页面）；uid1000 全功能等不到时手动：工程模式 →「以太网检测」→ 输入 `sh /sdcard/c2/daemon.sh` |
 | `● 防秒删` | 车机管家的卸载开关 | 关了就点一下打开（每次打开助手默认自动打开） |
 
 它是怎么做到「不用查包名」的：
@@ -267,7 +281,8 @@
 | 26 | 给沙发管家开「允许安装未知应用」 | ✅ | `cmd appops set com.shafa.markethd REQUEST_INSTALL_PACKAGES allow` |
 | 27 | 沙发管家 | ✅ | 车机版可正常安装软件；电视版装错后 UI 不适配 |
 | 28 | 甲壳虫 ADB 助手 | ❌ | 装上了，但对开启 ADB 没有帮助 |
-| 29 | 🏆 **无障碍自动恢复** | ✅ | 守护进程被杀后约 2~3 分钟，守护服务自动进入工程模式把守护重新拉起（实机验证） |
+| 29 | 🏆 **无障碍自动恢复** | ✅ | 守护进程被杀后约 2~3 分钟，守护服务自动进入工程模式把守护重新拉起（实机验证）。**v18 起已移除**——自动开页面太扰人，改纯静默守护 |
+| 32 | 🏆 **静默守护 v5.1**（puller18） | ✅ | 删 AutoService/AutoDrive 无障碍链；`BridgeService.ensureDaemon` 开机/装完/点胶囊时静默 exec 守护脚本：uid1000=全功能（防火墙自愈），uid10046=保活心跳；重启后 uid1000 自愈需工程模式手动跑一次 |
 | 30 | 数据线 USB ADB | ⏳ | 车机 USB 口默认是主机模式（读 U 盘），切到从设备模式后没有出现授权弹窗。`bridge/mac/usb_adb.sh` 把「切模式 + 预授权电脑公钥 + 起 adbd」合成一步，待验证 |
 | 31 | Android 11 自带的无线调试（配对码） | ❌ | 配对码只广播给持有系统签名权限的应用，全车只有 shell 包有，收不到 |
 | 32 | 开机自动的无线 ADB（持久化 `persist.adb.tcp.port`） | ❌ | 该属性只有 adbd/init 能设，需要 root |
@@ -283,6 +298,7 @@
 | 37 | 清单里 `TriggerReceiver` 的 intent-filter 拆分 | ✅ | U 盘挂载带 `scheme=file`，和开机/重装/指令放在同一个 filter 里时，不带 data 的广播全部匹配不到（助手发「修复网络」没反应的根本原因）。拆成两个 filter 后模拟器复验通过 |
 | 38 | 长按菜单 450ms 防误触 | ✅ | 菜单在手指还按着时弹出，抬手那一下会点中菜单项；弹出后 450ms 内忽略点击 |
 | 39 | 助手界面图标化 | ✅ | 应用宫格（第三方在前、车机自带在后）、工具页、日志页、顶部状态胶囊；全部图标是手写矢量图，启动图标是小汽车 + 星星。在 Android 11 车机模拟器（1920×720@160dpi）上逐页截图核对 |
+| 40 | **无线 ADB：框架「无线调试」TLS 通道** | ⏳ | 对着车机固件（services.jar / framework.jar / adbd / sepolicy）逐层核实，只差真车验证。要点：① `adbd` 是 init 的 disabled 服务，框架自己 `ctl.start` 被 SELinux 挡住（`ctl_adbd_prop` 只给了 usbd），但 uid 1000 守护进程 `setprop sys.usb.config adb` 能让 init 把它拉起来；② `IAdbManager` 事务 4 `allowWirelessDebugging(true, bssid)`：system_server 把当前热点写进可信网络表并写 `persist.adb.tls_server.enable=1`，adbd 轮询到就起 TLS 服务——**不弹窗、不需要配对码**；③ TLS 握手只认 `/data/misc/adb/adb_keys` 里的钥匙，不认就断，没有提示；事务 1 `allowDebugging` 必须有 pending 请求才生效，所以钥匙只能靠配对写进去；④ 事务 8 的配对码是随机数且只走受保护广播，拿不到；**事务 9（QR 配对）的密码由调用方指定** → `adb pair` 把电脑公钥写进 `adb_keys`；⑤ 配对端口从 `/proc/net/tcp6` 的 LISTEN 表 diff 出来。之后 `adb connect 车机:端口` 就是完整 adb shell。Mac 不在热点上时经网关手机 USB 中继（`tcpfwd` + `adb forward`）。脚本 `bridge/mac/wadb.sh status/on/pair/connect/relay/keep/off` |
 
 ### 4.5 🙋 车主自己试过的
 
@@ -305,11 +321,12 @@
 
 | 目录 | 内容 |
 |---|---|
-| `apk/` | 📦 **可直接安装的 APK**：`AvalonHelper25.apk`（车机助手）、`AvalonPuller11.apk`（守护服务），附安装说明与校验值 |
+| `apk/` | 📦 **可直接安装的 APK**：`AvalonHelper30.apk`（车机助手）、`AvalonPuller18.apk`（守护服务），附安装说明与校验值 |
 | `source/gateway/` | 📡 车机网关（Go）：DNS 劫持、HTTPS 拦截、伪造 SOTA「检查更新」响应。在网关手机上以 root 运行。见 [`source/gateway/README.md`](source/gateway/README.md) |
 | `source/helper/` | 🤖 车机端助手（`com.autoai.appstore`）与守护服务（`com.avalon.puller`）的源码，无 Gradle，一条脚本构建；SOTA 通道的载荷。见 [`source/helper/README.md`](source/helper/README.md) |
-| `source/bridge/` | 🔗 命令桥：手机侧 CGI 脚本、车机侧守护脚本、电脑侧远程命令/推文件/拉文件脚本。见 [`source/bridge/README.md`](source/bridge/README.md) |
-| `docs/` | 📸 助手界面截图、仓库横幅（`banner.png` / `social-preview.png`，源文件 `banner.html` / `social.html`） |
+| `source/bridge/` | 🔗 命令桥：手机侧 CGI 脚本、车机侧守护脚本、电脑侧远程命令/推文件/拉文件脚本，以及无线 ADB 脚本 `wadb.sh`（待验证）。见 [`source/bridge/README.md`](source/bridge/README.md) |
+| `source/emu/` | 💻 车机应用层模拟器：控制脚本 + 假车辆 HAL 源码。见 [`source/emu/README.md`](source/emu/README.md) |
+| `docs/` | 📸 助手界面截图、仓库横幅（`banner.png` / `social-preview.png`，源文件 `banner.html` / `social.html`）、收款码 |
 | `README.md` | 本文件：研究记录 + 最下面的「如何使用」 |
 
 **不包含**：任何 CA 私钥、签名密钥库、固件、解密密钥、车机系统文件、第三方应用安装包。
@@ -324,7 +341,7 @@
 2. 🚗 **车机连热点**，打开车机管家 → 检查更新 → 「功能介绍」出现【更新】→ 点击。等几秒，助手即已静默安装。
 3. 🎙️ **语音说「打开应用商店」**，助手界面出现。右上角应显示 `● 防秒删 开`。
 4. 🧰 点「工具」→「工程模式」→ 菜单里进「以太网检测」→ 输入 `id` 回车，应显示 `uid=1000(system)`。
-5. 🔗 输入 `sh /sdcard/c2/daemon.sh` 回车（守护脚本，随守护服务部署；首次需手动，之后无障碍服务自动做）。再在手机上启动 `source/bridge/phone/start.sh`，之后用 `source/bridge/mac/carcmd.sh "<命令>"` 远程操作。
+5. 🔗 输入 `sh /sdcard/c2/daemon.sh` 回车（守护脚本 v5.1，随守护服务部署。uid1000 环境 = 全功能含防火墙自愈；v18 起无障碍自动拉页已删，守护服务开机改静默拉 uid10046 保活心跳，**每次重启后防火墙自愈需本步骤恢复一次**）。再在手机上启动 `source/bridge/phone/start.sh`，之后用 `source/bridge/mac/carcmd.sh "<命令>"` 远程操作。
 6. 📶 守护进程启动后会立刻关闭防火墙；助手顶部的「守护」胶囊变成绿色即表示成功。以后装应用只需：打开助手 → 沙发管家 → 装。
 
 ---
@@ -333,22 +350,46 @@
 
 - **HTTPS 拦截需要车机信任的 CA**。这是整条路径里唯一无法从公开渠道合法获得的东西；没有它，SOTA 通道不可用。
 - 「防秒删」在车机管家进程重启后失效，重新打开助手即可；真正的保险是自动白名单。
-- 防火墙在每次冷启动后恢复；守护进程启动时和每 30 秒探测后都会重新关闭。冷启动后由无障碍服务自动拉起守护（心跳停 60 秒即动手、每 20 秒检查一次），这段时间里第三方应用没网。
-- 助手被重新安装（同包名升级）后，守护进程会中断，等无障碍服务自动恢复（通常 1 分钟左右）。
-- 无线 ADB 尚未打通（见方法 30–32）。
+- 防火墙在每次冷启动后恢复；守护进程启动时和每 30 秒探测后都会重新关闭。冷启动后由守护服务静默拉起守护（puller uid10046 环境 = 保活心跳模式，防火墙自愈需要 uid1000，重启后进工程模式手动跑一次 `sh /sdcard/c2/daemon.sh` 恢复）。
+- 助手被重新安装（同包名升级）后，守护进程会中断，守护服务开机/装完会静默自动拉起（uid10046 保活心跳）。
+- 无线 ADB 尚未在真车上打通：USB 线路见方法 30；不插线的「无线调试」TLS 通道方案已核实到代码层（方法 40，`bridge/mac/wadb.sh`），等车机在线验证。
 - 第 4.4 节的方法 35、36 已在代码层面确认并在 Android 11 模拟器上验证，尚未在真车上复验。
 
 ---
 
-## 🔒 8. 不在本仓库范围内的后续工作
+## 💻 8. 在电脑上模拟车机应用层
 
-同一台车机上还完成了固件解密、车机隐藏入口盘点、MCU 固件校验链分析、以及在模拟器里运行车机应用层等工作。这些内容涉及固件和密钥，不在这里记录。
+读代码、做界面、试脚本，全靠真车太慢，也不该拿车机当试验台。所以把车机的**应用层**搬到了电脑上的 Android 11 模拟器里：原厂桌面、工程模式、CarService 和配套应用都能在电脑上跑起来。README 里助手的截图就是在这里拍的，守护脚本、命令桥、漏洞利用也都是先在这里调通再上车。
+
+**原厂镜像原样跑不了，但应用层可以。** 车机的 system / vendor 镜像依赖 SA8155 的私有外设、车身 MCU 和 HSM，31 个内核模块全是硬件私有的，通用模拟器给不了这些硬件。可行的做法是只搬应用层：
+
+| 步骤 | 做什么 | 为什么 |
+|---|---|---|
+| 环境 | Android SDK 的 `emulator` + Android 11（API 30）arm64 镜像（userdebug，AOSP 公开 platform 密钥签名）；AVD 分辨率 1920×720、density 160 | 和车机屏幕一致，截图不用换算 |
+| 可写系统 | 带 `-writable-system` 启动 → `adb disable-verity` → 重启 → `adb remount` | 要往 `/system` 里放 jar 和 rc |
+| 平台身份 | 车机系统应用全是 `android.uid.system`（uid 1000），用 AOSP 公开的 platform 测试密钥重签后安装 | 重签后在模拟器里就是真正的平台应用，签名级权限照常生效 |
+| 启动类路径 | 车机比通用镜像多出 `android.car`、`dsv-platformadapter`、`desaysv-phonelinklib` 三个 jar，推到 `/system/framework` 并在 rc 里导出 `BOOTCLASSPATH` | 否则工程模式一启动就崩（`NoClassDefFoundError: CarPropertyManager`） |
+
+**已经能跑的**：原厂桌面（234MB，主页的 3D 车模、天气面板、点击滑动都正常）、工程模式（25 项宫格全部显示，含量产车上被 EOL 判定藏起来的「ADB模式切换」），以及 CarFrameworkPackageStubs、CarService、SVCarInfo、PlatformAdapter、CarModelUpdate、MessageCenter、MediaService、MusicManager、CarState、CarLink、BtPhone 共 11 个配套应用。
+
+**还缺的**：CarService 需要 vehicle HAL（车身总线上的真实信号）。为此写了一个假的车辆 HAL（纯 Java 的 HIDL 服务端，2381 个车辆属性全部被接受），CarService 已经能走过 VehicleHal、FeatureController、UserService、PowerManagement，现在卡在 **CarAudioService**——车机的 `car_audio_configuration.xml` 引用了 `BUS00_MEDIA` 这类总线设备，模拟器的音频 HAL 没有。仪表、真车车模、华为语音这三件要真车硬件或 HMS 共享库，暂时搬不了，所以桌面底部的卡片是空的。
+
+**它能帮你做什么**：想给这个平台开发应用、调试自己的 APK，或者继续下面的研究（root、无线 ADB、车辆信号），都可以先在这里把代码跑通，不用每次坐进车里。控制脚本、假车辆 HAL 的源码和踩过的坑都在 [`source/emu/`](source/emu/README.md)。车机的系统 APK 需要你自己从固件里取——本仓库不提供固件。
 
 ---
 
-## 🙏 9. 参考
+## 🔒 9. 不在本仓库范围内的后续工作
+
+同一台车机上还完成了固件解密、车机隐藏入口盘点、MCU 固件校验链分析等工作。这些内容涉及固件和密钥，不在这里记录（模拟器的做法见第 8 节，但车机的系统 APK 需要你从自己的固件里取）。
+
+---
+
+## 🙏 10. 参考
 
 - 车机系统文件与升级应用的离线分析。
+- CVE-2020-16040（V8 TurboFan 越界，整条链的起点）：<https://nvd.nist.gov/vuln/detail/CVE-2020-16040>
+- Android Verified Boot / AVB：<https://source.android.com/docs/security/features/verifiedboot>
+- Android 调试桥 adb（含 Android 11 起的无线调试与配对）：<https://developer.android.com/tools/adb>
 
 ---
 
@@ -358,8 +399,8 @@
 
 | 文件 | 是什么 | 安装顺序 |
 |---|---|---|
-| [`apk/AvalonHelper25.apk`](apk/AvalonHelper25.apk) | 🤖 **Avalon 车机助手** —— 装应用、管应用、修网络，全在这个界面里 | 先装 |
-| [`apk/AvalonPuller11.apk`](apk/AvalonPuller11.apk) | 🛡️ **Avalon 守护服务** —— 后台组件：新装应用自动进白名单、自动拉起守护进程、自动关防火墙 | 后装 |
+| [`apk/AvalonHelper30.apk`](apk/AvalonHelper30.apk) | 🤖 **Avalon 车机助手** —— 装应用、管应用、修网络，全在这个界面里 | 先装 |
+| [`apk/AvalonPuller18.apk`](apk/AvalonPuller18.apk) | 🛡️ **Avalon 守护服务** —— 后台组件：新装应用自动进白名单、自动拉起守护进程、自动关防火墙 | 后装 |
 
 在 GitHub 上点开文件名后，选 **Download raw file** 保存。也可以把整个仓库下载为 ZIP（绿色 **Code** 按钮 → Download ZIP），安装包在 `apk/` 目录里。校验值见 [`apk/SHA256SUMS.txt`](apk/SHA256SUMS.txt)。
 
@@ -391,7 +432,7 @@
 | 状态灯 | 含义 | 变红了怎么办 |
 |---|---|---|
 | `● 网络` | 每 15 秒探测一次外网 | 点它 → 立即「修复网络」，2 秒内生效 |
-| `● 守护` | 守护进程的心跳 | 「未运行」→ 通常 1 分钟内会自动恢复；等不到再手动：助手「工具」→「工程模式」→「以太网检测」→ 输入 `sh /sdcard/c2/daemon.sh` |
+| `● 守护` | 守护进程的心跳 | 「未运行」→ 守护服务会静默自动拉起（不弹页面）；uid1000 全功能等不到时手动：助手「工具」→「工程模式」→「以太网检测」→ 输入 `sh /sdcard/c2/daemon.sh` |
 | `● 防秒删` | 车机管家的卸载开关 | 点一下打开；每次打开助手也会自动打开 |
 
 更细的说明见上面的 [3. 助手怎么用](#-3-助手怎么用新手三步)。
@@ -400,7 +441,20 @@
 
 ## 📄 许可证
 
-仓库目前为**私有**，源码在 `source/` 目录。将来如果对外公开，将采用 MIT 许可证（文本见 `LICENSE`，届时生效）。
+本项目以 [MIT 许可证](LICENSE) 开源：代码、文档、安装包都可以自由使用、修改、分发。两个应用的界面上带有 "made by metty" 署名，fork 时请保留。
+
+---
+
+## ☕ 请作者喝杯咖啡
+
+这是车主在业余时间、和 AI 一点点磨出来的东西，研究记录、工具、安装包全部免费开源。如果它帮到了你，欢迎请作者喝杯咖啡——不是必须的，但每一杯都会变成继续研究（root、无线 ADB、更多车型）的动力。
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/reward-wechat.jpeg" alt="微信收款码" width="260"><br><b>微信</b></td>
+    <td align="center" width="50%"><img src="docs/reward-alipay.jpeg" alt="支付宝收款码" width="260"><br><b>支付宝</b></td>
+  </tr>
+</table>
 
 ---
 

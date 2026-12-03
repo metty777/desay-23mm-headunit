@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * 系统事件触发：装上/重装、U盘挂载、语言/时间变化、开机 → 加白名单 → 拉起界面
+ * 系统事件触发：装上/重装、U盘挂载、语言/时间变化、开机 → 起前台服务 + 静默拉起守护循环（不弹任何界面）
  * 另外接收助手包（com.autoai.appstore）发来的三个指令（显式广播到本包）：
  *   ACTION_WAKE    把命令桥服务拉起来（它带着"新装应用自动白名单"的接收器），不弹界面
  *   ACTION_NETFIX  写 /sdcard/c2/netfix 标记 → 守护循环重新关闭防火墙
@@ -39,8 +39,9 @@ public class TriggerReceiver extends BroadcastReceiver {
         // 命令桥不依赖界面：开机/重装后直接拉起服务（守护服务里声明了 BridgeService；助手包没声明会失败，忽略）
         try { ctx.startForegroundService(new Intent(ctx, BridgeService.class)); Wl.appendLog(ctx, "TRIGGER 已请求命令桥"); }
         catch (Throwable e) { Wl.appendLog(ctx, "TRIGGER 命令桥启动跳过: " + e); }
-        // 开机 / 重装后守护进程肯定不在了：让无障碍服务立刻检查并自动拉起（平时它每 20 秒才看一次）
-        AutoService.kick();
-        new StartUi(ctx, null).run();
+        // 开机 / 重装后守护循环不在了：静默拉起（不弹任何界面；uid10046 环境下跑保活心跳模式，
+        // 防火墙自愈等 uid1000 功能由工程模式手动跑一次 daemon.sh 恢复）
+        try { BridgeService.ensureDaemon(ctx); Wl.appendLog(ctx, "TRIGGER 已静默拉起守护"); }
+        catch (Throwable e) { Wl.appendLog(ctx, "TRIGGER 守护静默拉起失败: " + e); }
     }
 }

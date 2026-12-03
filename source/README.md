@@ -7,6 +7,7 @@
 | `gateway/` | 📡 车机网关（Go）：在已 root 的手机上运行，做 DNS 劫持、HTTPS 拦截，并伪造车机「检查更新」的响应，让车机把我们的 APK 当成官方更新装进去 | [`gateway/README.md`](gateway/README.md) |
 | `helper/` | 🤖 车机端两个应用的源码：**Avalon 车机助手**（包名 `com.autoai.appstore`）和 **Avalon 守护服务**（包名 `com.avalon.puller`）。不用 Gradle，一条脚本构建 | [`helper/README.md`](helper/README.md) |
 | `bridge/` | 🔗 命令桥：手机侧 CGI 脚本、车机侧守护脚本 `daemon.sh`、电脑侧远程执行命令 / 推送 / 拉取文件的脚本 | [`bridge/README.md`](bridge/README.md) |
+| `emu/` | 💻 车机应用层模拟器：控制脚本 `emu.sh` + 假车辆 HAL 源码（在电脑的 Android 11 模拟器里跑原厂桌面、工程模式等系统应用） | [`emu/README.md`](emu/README.md) |
 
 **不包含**：任何 CA 私钥、签名密钥库、固件、解密密钥、车机系统文件、第三方应用安装包。
 

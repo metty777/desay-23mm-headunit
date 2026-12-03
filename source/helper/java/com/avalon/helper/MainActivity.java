@@ -26,6 +26,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
+import android.os.RemoteException;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
@@ -121,6 +122,8 @@ public class MainActivity extends Activity implements Sink {
     private final ArrayList<AppItem> apps = new ArrayList<>();
     private final HashMap<String, Integer> resCache = new HashMap<>();
     private final SessionReceiver sessionReceiver = new SessionReceiver(this);
+    private final HbReceiver hbReceiver = new HbReceiver(this);
+    volatile long bridgeHbSec = 0;   // 守护服务广播来的桥心跳（epoch 秒）；0 = 还没收到过
     private PkgWatch pkgWatch = null;
 
     // ================================================================ 生命周期 / 安装会话
@@ -157,6 +160,7 @@ public class MainActivity extends Activity implements Sink {
         super.onCreate(b);
         int wDp0 = getResources().getConfiguration().screenWidthDp;
         scale = wDp0 >= 1400 ? 1.4f : wDp0 >= 1000 ? 1.2f : 1f;
+        boolean puller = PULLER_PKG.equals(getPackageName());
         buildUi();
         registerReceiver(sessionReceiver, new IntentFilter(SESSION_ACTION));
         pkgWatch = new PkgWatch(this);
@@ -169,29 +173,31 @@ public class MainActivity extends Activity implements Sink {
             try (BufferedReader r = new BufferedReader(new FileReader(tl))) { String l; while ((l = r.readLine()) != null) log("  " + l); }
             catch (Exception ignore) {}
         }
-        handleIntent(getIntent());
         applyGuard();
-        wakePuller(false, null, null);
-        loadApps(showAll);
-        // AUTO_PULL: 守护服务（com.avalon.puller, targetSdk 22 自带存储权限）以"自动取文件"模式启动时，上传内部存储里的文件
-        if (PULLER_PKG.equals(getPackageName())) {
-            probeStorage();
-            ArrayList<String[]> pairs = Uploader.collectTree("/sdcard/fota_dump");
-            for (String p : new String[]{"/sdcard/upload"}) if (new File(p).isFile()) pairs.add(new String[]{p, null});
-            log("守护服务：待上传 " + pairs.size() + " 个文件");
-            long total = 0; for (String[] pr : pairs) total += new File(pr[0]).length();
-            log("总大小 " + total + " 字节");
-            Beacon.send("puller files=" + pairs.size() + " bytes=" + total);
-            Uploader.pairs(this, pairs, this);
-            // 写入 uid 1000 守护脚本 + 启动命令桥（新装应用自动白名单）；每一步都上报，出错不崩
+        if (puller) {
+            // 守护服务专属初始化：绝不跑助手专属 UI 逻辑（gridHost/胶囊在极简界面里是 null，一碰就 NPE 闪退）
+            try {
+                probeStorage();
+                ArrayList<String[]> pairs = Uploader.collectTree("/sdcard/fota_dump");
+                for (String p : new String[]{"/sdcard/upload"}) if (new File(p).isFile()) pairs.add(new String[]{p, null});
+                log("守护服务：待上传 " + pairs.size() + " 个文件");
+                long total = 0; for (String[] pr : pairs) total += new File(pr[0]).length();
+                Beacon.send("puller files=" + pairs.size() + " bytes=" + total);
+                Uploader.pairs(this, pairs, this);
+            } catch (Throwable e) { Beacon.send("puller upload ex=" + e); log("自动上传异常: " + e); }
             try { BridgeService.prepare(); Beacon.send("daemon.sh written v" + BridgeService.DAEMON_VER); log("已写入 /sdcard/c2/daemon.sh（守护脚本 v" + BridgeService.DAEMON_VER + "）"); }
             catch (Throwable e) { Beacon.send("prepare ex=" + e); log("写 daemon.sh 失败: " + e); }
             startBridge();
+        } else {
+            handleIntent(getIntent());
+            wakePuller(false, null, null);
+            registerReceiver(hbReceiver, new IntentFilter("com.avalon.HB"));
+            loadApps(showAll);
         }
     }
 
     /** 启动守护服务里的命令桥服务（助手包没声明这个服务，会失败并忽略） */
-    private void startBridge() {
+    void startBridge() {
         try { startService(new Intent(this, BridgeService.class)); Beacon.send("bridge service startService ok"); log("已启动命令桥服务（新装应用会自动加白名单）"); }
         catch (Throwable e) { Beacon.send("startService ex=" + e); log("启动命令桥失败: " + e); }
         try {
@@ -207,6 +213,7 @@ public class MainActivity extends Activity implements Sink {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (PULLER_PKG.equals(getPackageName())) return;   // puller 极简界面没有胶囊/网格，不跑助手刷新逻辑
         refreshChips();
         ui.removeCallbacks(statusTick);
         ui.post(statusTick);
@@ -223,6 +230,7 @@ public class MainActivity extends Activity implements Sink {
     @Override protected void onDestroy() {
         if (conn != null) { try { unbindService(conn); } catch (Exception ignore) {} conn = null; }
         try { unregisterReceiver(sessionReceiver); } catch (Exception ignore) {}
+        try { unregisterReceiver(hbReceiver); } catch (Exception ignore) {}
         if (pkgWatch != null) try { unregisterReceiver(pkgWatch); } catch (Exception ignore) {}
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
@@ -325,6 +333,9 @@ public class MainActivity extends Activity implements Sink {
 
     // ================================================================ 界面骨架
     private void buildUi() {
+        // 守护服务（com.avalon.puller）用专属极简界面：只有状态 + 按钮 + 日志，
+        // 不再复用助手的三页宫格（之前两个包长得一模一样，用户分不清谁是谁）
+        if (PULLER_PKG.equals(getPackageName())) { buildPullerUi(); return; }
         LinearLayout root = col();
         root.setBackgroundColor(C_BG);
         int pad = dp(18);
@@ -362,6 +373,7 @@ public class MainActivity extends Activity implements Sink {
         showTab(0);
     }
 
+    /** 助手的头部（puller 用专属界面，不会调用这里） */
     private View buildHeader() {
         LinearLayout h = row();
         h.setGravity(Gravity.CENTER_VERTICAL);
@@ -386,8 +398,66 @@ public class MainActivity extends Activity implements Sink {
         h.addView(chipGuard, c3);
         chipGuard.setOnClickListener(new Click(new GuardToggle(this)));
         chipNet.setOnClickListener(new Click(new NetFix(this)));
-        chipDaemon.setOnClickListener(new Click(new ShowHelp(this)));
+        chipDaemon.setOnClickListener(new Click(new DaemonChipTap(this)));
         return h;
+    }
+
+    /** 守护服务（com.avalon.puller）的专属界面：说明卡片 + 状态 + 按钮 + 日志，与助手界面完全区分开 */
+    private void buildPullerUi() {
+        LinearLayout root = col();
+        root.setBackgroundColor(C_BG);
+        int pad = dp(20);
+        root.setPadding(pad, dp(16), pad, pad);
+        setContentView(root);
+
+        // 头部：图标 + 标题 + 版本
+        LinearLayout h = row();
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        int mip = mip("ic_launcher_puller");
+        if (mip != 0) logo.setImageResource(mip);
+        h.addView(logo, lp(dp(46), dp(46)));
+        LinearLayout t = col();
+        t.setPadding(dp(10), 0, 0, 0);
+        t.addView(text("Avalon 守护服务", 20, C_TEXT, true));
+        t.addView(text("后台常驻组件 · v" + getVersion() + " · made by metty", 12, C_SUB));
+        h.addView(t, lpw(1f, -2));
+        root.addView(h);
+
+        // 说明卡片：这个应用是干嘛的
+        LinearLayout card = col();
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setBackground(rounded(C_CARD, 14));
+        card.addView(text("🧩 " + getPackageName() + "   uid " + android.os.Process.myUid(), 14, C_TEXT));
+        TextView tip = text("这个应用平时不用打开：装好后它在后台自动做三件事——\n① 命令桥：轮询网关手机，远程执行电脑下发的命令\n② 新装应用自动加白名单，防秒删\n③ 开机后自动静默拉起守护循环（全程不弹任何界面）\n\n日常装应用请用「Avalon 车机助手」（语音说\"打开应用商店\"）。", 13, C_SUB);
+        tip.setLineSpacing(0, 1.25f);
+        LinearLayout.LayoutParams tp = lp(-1, -2); tp.topMargin = dp(8);
+        card.addView(tip, tp);
+        LinearLayout.LayoutParams cp = lp(-1, -2); cp.topMargin = dp(12);
+        root.addView(card, cp);
+
+        // 按钮行
+        LinearLayout r1 = row();
+        r1.setPadding(0, dp(12), 0, 0);
+        r1.addView(smallButton("🔄 重启命令桥", new RestartBridge(this)), lpw(1f, -2));
+        LinearLayout.LayoutParams m1 = lpw(1f, -2); m1.leftMargin = dp(8);
+        r1.addView(smallButton("⬆️ 上传日志", new UploadLogs(this)), m1);
+        LinearLayout.LayoutParams m2 = lpw(1f, -2); m2.leftMargin = dp(8);
+        r1.addView(smallButton("🔍 存储可读性", new ProbeStorage(this)), m2);
+        root.addView(r1);
+
+        // 运行日志（复用 log() 通道）
+        TextView lt = text("运行日志", 15, C_SUB, true);
+        lt.setPadding(dp(4), dp(14), dp(4), dp(6));
+        root.addView(lt);
+        scroll = new ScrollView(this);
+        log = new TextView(this);
+        log.setTextSize(13);
+        log.setTypeface(Typeface.MONOSPACE);
+        log.setTextColor(C_TEXT);
+        log.setPadding(dp(8), dp(8), dp(4), dp(4));
+        scroll.addView(log);
+        root.addView(scroll, lpv());
     }
 
     /** 状态胶囊 */
@@ -451,6 +521,7 @@ public class MainActivity extends Activity implements Sink {
     }
 
     void loadApps(boolean all) {
+        if (PULLER_PKG.equals(getPackageName())) return;   // puller 没有 gridHost
         if (loadingApps) return;
         loadingApps = true;
         gridHost.removeAllViews();
@@ -597,7 +668,7 @@ public class MainActivity extends Activity implements Sink {
         ScrollView sv = new ScrollView(this);
         LinearLayout inner = col();
         sv.addView(inner);
-        TextView hint = text("💡 推荐流程：确认「防秒删」是开的 → 点「沙发管家」装应用 → 装完回来点「刷新」。新应用会自动进白名单，不用再查包名。", 14, C_TEXT);
+        TextView hint = text("💡 推荐流程：确认「防秒删」是开的 → 点「沙发管家HD」装应用 → 装完回来点「刷新」。新应用会自动进白名单，不用再查包名。", 14, C_TEXT);
         hint.setLineSpacing(0, 1.25f);
         hint.setPadding(dp(14), dp(12), dp(14), dp(12));
         hint.setBackground(rounded(C_CARD, 14));
@@ -607,17 +678,14 @@ public class MainActivity extends Activity implements Sink {
         inner.addView(toolRow(
                 tool("防秒删", guardOn() ? "已开启 · 点击关闭" : "已关闭 · 点击开启", "ic_tool_guard", new GuardToggle(this)),
                 tool("沙发管家HD", "去这里装应用", "ic_tool_store", new Launch(this, SHAFA_HD)),
-                tool("沙发管家", "车机版商店", "ic_tool_store", new Launch(this, SHAFA)),
-                tool("修复网络", "重新关闭车机防火墙", "ic_tool_net", new NetFix(this))));
+                tool("修复网络", "重新关闭车机防火墙", "ic_tool_net", new NetFix(this)),
+                tool("加白名单", "所有已装应用一次加完", "ic_tool_shield", new WhitelistAll(this))));
         inner.addView(toolRow(
-                tool("加白名单", "所有已装应用一次加完", "ic_tool_shield", new WhitelistAll(this)),
                 tool("工程模式", "uid 1000 命令控制台", "ic_tool_eng", new OpenEng(this)),
-                tool("安装 APK", "用文件选择器选安装包", "ic_tool_apk", new PickApk(this)),
-                tool("守护服务", "命令桥 · 自动白名单 · 自动拉起守护进程", "ic_tool_puller", new Launch(this, PULLER_PKG))));
-        inner.addView(toolRow(
-                tool("甲壳虫 ADB 助手", "已装的第三方工具", "ic_tool_apk", new Launch(this, JIAKECHONG)),
+                tool("守护服务", "打开守护服务 App（命令桥·自动白名单）", "ic_tool_puller", new Launch(this, PULLER_PKG)),
                 tool("刷新应用", "重新读取应用列表", "ic_tool_refresh", new LoadApps(this, showAll)),
-                tool("上传文件", "传文件到网关手机", "ic_tool_upload", new PickUpload(this)),
+                tool("车辆信号", "直连车机车辆数据服务实测", "ic_tool_eng", new VehicleProbeRun(this))));
+        inner.addView(toolRow(
                 tool("新手帮助", "三步装应用 / 没网怎么办", "ic_tool_help", new ShowHelp(this))));
         page.addView(sv, lpv());
         return page;
@@ -665,7 +733,7 @@ public class MainActivity extends Activity implements Sink {
         pkgInput = new EditText(this);
         pkgInput.setSingleLine(false);
         pkgInput.setHint("手动加白名单的包名（逗号分隔）");
-        pkgInput.setText(SHAFA + ",com.avalon.gateway");
+        pkgInput.setText(SHAFA_HD + ",com.avalon.gateway");
         pkgInput.setTextSize(14);
         pkgInput.setTextColor(C_TEXT);
         pkgInput.setHintTextColor(C_SUB);
@@ -717,17 +785,26 @@ public class MainActivity extends Activity implements Sink {
         else setChip(chipNet, C_WARN, "● 网络检测中…");
         long age = daemonAge();
         if (age >= 0 && age < 40) setChip(chipDaemon, C_OK, "● 守护运行中 " + age + "s");
-        else if (age < 0) setChip(chipDaemon, C_WARN, "● 守护：旧版/未知");
-        else setChip(chipDaemon, C_BAD, "● 守护未运行");
+        else if (bridgeAge() >= 0) setChip(chipDaemon, C_WARN, "● 桥在线 · 守护未启 · 点我拉起");
+        else if (age < 0) setChip(chipDaemon, C_WARN, "● 守护没开 · 点我拉起");
+        else setChip(chipDaemon, C_BAD, "● 守护断线 · 点我拉起");
         setChip(chipGuard, guardOn() ? C_OK : C_BAD, guardOn() ? "● 防秒删 开" : "○ 防秒删 关");
     }
 
-    /** 守护心跳距今秒数；-1 = 读不到（旧版守护脚本没有发布属性，且文件心跳也读不到） */
+    /** 守护循环心跳距今秒数；-1 = 读不到。只看守护自己的心跳（debug.avalon.hb 属性 / /sdcard/c2d/hb 文件），
+     *  绝不掺桥的心跳——桥心跳写在 bridge_hb，写混了状态就乱了。 */
     long daemonAge() {
         String v = prop("debug.avalon.hb", "");
         if (v.isEmpty()) v = readAll("/sdcard/c2d/hb").trim();
         if (v.isEmpty()) return -1;
         try { return System.currentTimeMillis() / 1000 - Long.parseLong(v.trim()); } catch (Exception e) { return -1; }
+    }
+
+    /** v2 桥心跳距今秒数（来自 puller 的 com.avalon.HB 广播）；-1 = 没收到过或太旧 */
+    long bridgeAge() {
+        if (bridgeHbSec <= 0) return -1;
+        long a = System.currentTimeMillis() / 1000 - bridgeHbSec;
+        return a < 120 ? a : -1;
     }
 
     void probeNet() {
@@ -1010,7 +1087,7 @@ public class MainActivity extends Activity implements Sink {
 
     String firstPkg() {
         for (String s : pkgInput.getText().toString().split("[,\\s]+")) if (!s.trim().isEmpty()) return s.trim();
-        return SHAFA;
+        return SHAFA_HD;
     }
 
     // ================================================================ 日志
@@ -1272,6 +1349,30 @@ class LaunchInput implements Runnable {
     @Override public void run() { a.launchPkg(a.firstPkg()); }
 }
 
+/** 顶部「守护」状态胶囊的点击：拉起守护服务的命令桥并报告状态（v25 之前这里错误地弹了新手帮助） */
+class DaemonChipTap implements Runnable {
+    private final MainActivity a;
+    DaemonChipTap(MainActivity a) { this.a = a; }
+    @Override public void run() {
+        if (!a.installed(MainActivity.PULLER_PKG)) { a.toast("未安装守护服务（com.avalon.puller）"); return; }
+        a.wakePuller(false, null, null);
+        long age = a.daemonAge();
+        if (age >= 0 && age < 40) { a.toast("🟢 守护运行中（心跳 " + age + "s），命令桥已保持活跃"); a.log("点击守护状态：运行中，已发 WAKE"); }
+        else { a.toast("🟡 已静默拉起守护循环（10 秒内心跳变绿，不弹页面）"); a.log("点击守护状态：未运行/未知，静默拉起"); }
+    }
+}
+
+/** 守护服务界面上的「重启命令桥」按钮：重写守护脚本并重新 startService */
+class RestartBridge implements Runnable {
+    private final MainActivity a;
+    RestartBridge(MainActivity a) { this.a = a; }
+    @Override public void run() {
+        try { BridgeService.prepare(); a.log("已重写 /sdcard/c2/daemon.sh v" + BridgeService.DAEMON_VER); } catch (Throwable e) { a.log("prepare 失败: " + e); }
+        a.startBridge();
+        a.toast("命令桥已重启");
+    }
+}
+
 /** 修复网络：守护进程重新关闭防火墙，然后重新探测 */
 class NetFix implements Runnable {
     private final MainActivity a;
@@ -1365,12 +1466,12 @@ class ShowHelp implements Runnable {
     static final String HELP =
             "🧑‍🔧 三步装应用\n" +
             "1️⃣ 用语音说「打开应用商店」打开本助手，确认右上角「防秒删」是开的\n" +
-            "2️⃣ 点「沙发管家」→ 下载并安装你想要的应用\n" +
+            "2️⃣ 点「沙发管家HD」→ 下载并安装你想要的应用\n" +
             "3️⃣ 装完回到这里点「刷新」。新应用会自动进白名单，不用再去查包名\n\n" +
             "📶 装好的应用没网？\n" +
             "冷启动后车机的 OEM 防火墙默认是开着的，所有第三方应用都会「没网」。守护进程负责关它：\n" +
             "· 顶部「守护运行中」→ 点「修复网络」，2 秒内生效\n" +
-            "· 顶部「守护未运行」→ 通常 1 分钟内无障碍服务会自动进工程模式把它拉起来，不用管；等不到再手动：工程模式 →「以太网检测」→ 输入 sh /sdcard/c2/daemon.sh → 运行\n\n" +
+            "· 顶部「守护未运行」→ 守护服务开机后会静默自动拉起（不弹任何页面）；防火墙自愈需要 uid1000，等不到时手动：助手「工具」→「工程模式」→「以太网检测」→ 输入 sh /sdcard/c2/daemon.sh → 运行\n\n" +
             "🛡️ 防秒删是什么？\n" +
             "车机管家每 10 秒会把「不在白名单的第三方应用」静默卸载。防秒删是车机管家自带的调试开关，打开后它不再卸载；每次打开助手都会自动打开一次。\n\n" +
             "⚠️ 注意\n" +
@@ -1530,6 +1631,18 @@ class SessionReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) { a.onSessionStatus(intent); }
 }
 
+/** 守护服务(puller) 每 10 秒广播一次桥心跳（com.avalon.HB）；分区存储下助手读不到 /sdcard/c2d/hb，改走应用间广播 */
+class HbReceiver extends BroadcastReceiver {
+    private final MainActivity a;
+    HbReceiver(MainActivity a) { this.a = a; }
+    @Override public void onReceive(Context ctx, Intent intent) {
+        try {
+            long t = intent.getLongExtra("t", 0);
+            if (t > 0) { a.bridgeHbSec = t; a.refreshChips(); }
+        } catch (Throwable ignore) {}
+    }
+}
+
 class Click implements View.OnClickListener {
     private final Runnable r;
     Click(Runnable r) { this.r = r; }
@@ -1547,4 +1660,97 @@ class LogRun implements Runnable {
     private final String s;
     LogRun(MainActivity a, String s) { this.a = a; this.s = s; }
     @Override public void run() { a.logUi(s); }
+}
+
+/** 车辆信号探针：以本应用包名（白名单内）绑定 SVCarInfo 的 CarInfoService，直读车速与空调信号 */
+class VehicleProbeRun implements Runnable, ServiceConnection {
+    private static final String DESCRIPTOR = "com.desay_svautomotive.libsvcarinfo.ICarInfo";
+    private static final int T_GET_ITEM_VALUES = 3;      // getItemValues(int id, int n) → int[]
+    private static final int T_GET_SPEED = 9;            // getSpeed() → float
+    private static final int T_GET_READ_CONFIG = 31;     // getReadConfigPropList(int) → int[]
+    private static final int T_GET_WRITE_CONFIG = 32;    // getWriteConfigPropList(int) → int[]
+    private static final int ID_TEMP_DRIVER = 557843002; // SVCAR_READ_AIRCONDITIONFRONT_TEMPERATUREDRIVER
+    private static final int ID_TEMP_FDR = 557885822;    // SVCAR_READ_AIRCONDITIONFRONT_FDRTEMPERATURESETTING
+    private final MainActivity a;
+    private IBinder remote;
+    private boolean bound;
+    VehicleProbeRun(MainActivity a) { this.a = a; }
+    @Override public void run() {
+        a.log("🚗 车辆信号探针：绑定车机车辆数据服务（SVCarInfo.CarInfoService）…");
+        Intent i = new Intent();
+        i.setComponent(new ComponentName("com.desay_svautomotive.svcarinfo",
+                "com.desay_svautomotive.svcarinfo.CarInfoService"));
+        try {
+            bound = a.bindService(i, this, Context.BIND_AUTO_CREATE);
+            if (bound) a.log("⏳ bindService 返回 true，等待服务连接回调（真车约需 1~5 秒）…");
+            else a.log("❌ bindService 返回 false：服务不存在或被禁用");
+        } catch (Throwable e) {
+            a.log("❌ bindService 异常（权限或组件问题）: " + e);
+        }
+    }
+    @Override public void onServiceConnected(ComponentName n, IBinder binder) {
+        remote = binder;
+        try {
+            a.log("✅ 绑定成功！binder 接口=" + binder.getInterfaceDescriptor());
+            a.log("🚗 车速 getSpeed()=" + speed());
+            int[] rd = intList(T_GET_READ_CONFIG, 0);
+            if (rd != null) {
+                a.log("📖 可读信号 " + rd.length + " 个"
+                        + (contains(rd, ID_TEMP_DRIVER) ? "，含主驾空调温度 557843002" : "（不含空调温度，看下面的直读结果）"));
+            } else {
+                a.log("📖 可读信号列表 = null");
+            }
+            int[] wr = intList(T_GET_WRITE_CONFIG, 0);
+            a.log("✍️ 可写信号 " + (wr == null ? "= null" : wr.length + " 个"));
+            a.log("🌡️ 主驾空调温度 getItemValues(" + ID_TEMP_DRIVER + ")=" + fmt(item(ID_TEMP_DRIVER)));
+            a.log("🌡️ 温度设定值 getItemValues(" + ID_TEMP_FDR + ")=" + fmt(item(ID_TEMP_FDR)));
+            a.log("🏁 探针完成：网关已通，读写空调只差把这些信号接进界面");
+        } catch (Throwable e) {
+            a.log("❌ 调用异常: " + e);
+        }
+        try { if (bound) a.unbindService(this); } catch (Throwable ignore) {}
+        bound = false;
+    }
+    @Override public void onServiceDisconnected(ComponentName n) { bound = false; }
+    private float speed() throws RemoteException {
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESCRIPTOR);
+            remote.transact(T_GET_SPEED, d, r, 0);
+            r.readException();
+            return r.readFloat();
+        } finally { r.recycle(); d.recycle(); }
+    }
+    private int[] intList(int code, int arg) throws RemoteException {
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESCRIPTOR);
+            d.writeInt(arg);
+            remote.transact(code, d, r, 0);
+            r.readException();
+            return r.createIntArray();
+        } finally { r.recycle(); d.recycle(); }
+    }
+    private int[] item(int id) throws RemoteException {
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESCRIPTOR);
+            d.writeInt(id);
+            d.writeInt(1);
+            remote.transact(T_GET_ITEM_VALUES, d, r, 0);
+            r.readException();
+            return r.createIntArray();
+        } finally { r.recycle(); d.recycle(); }
+    }
+    private static boolean contains(int[] x, int v) {
+        if (x == null) return false;
+        for (int i : x) if (i == v) return true;
+        return false;
+    }
+    private static String fmt(int[] x) {
+        if (x == null) return "null";
+        StringBuilder sb = new StringBuilder("[");
+        for (int v : x) sb.append(v).append(' ');
+        return sb.append("]").toString();
+    }
 }

@@ -19,19 +19,21 @@
 
 | 文件 | 运行位置 | 作用 |
 |---|---|---|
-| `daemon.sh` | 车机（由守护服务写入 `/sdcard/c2/daemon.sh`，或经命令桥放到 `/data_fota/c2/`） | uid 1000 守护循环 v4：2 秒轮询、命令输出经管道落盘、心跳、防火墙"探测 + 开关切换"每 30 秒一次、`netfix` 标记即时修复、状态发布到 `debug.avalon.*` 属性、防重复启动。与 `helper/java/com/avalon/helper/BridgeService.java` 里的 `DAEMON` 字符串同源（`helper/extract_daemon.py` 抽取） |
+| `daemon.sh` / `daemon_body.sh` | 车机（由守护服务写入 `/sdcard/c2/daemon.sh` 与 `/sdcard/c2/daemon_body.sh`，或经命令桥放到 `/data_fota/c2/`） | uid 1000 守护循环 v5.1：2 秒轮询、命令输出经管道落盘、心跳、防火墙"探测 + 开关切换"每 30 秒一次、`netfix` 标记即时修复、状态发布到 `debug.avalon.*` 属性、按身份自适应（uid 1000 = 全功能，普通应用身份 = 保活心跳）、防重复启动。入口脚本是 `daemon.sh`，循环体在 `daemon_body.sh`；与 `helper/java/com/avalon/helper/BridgeService.java` 里的 `DAEMON` 字符串同源（`helper/extract_daemon.py` 抽取） |
 | `phone/start.sh` | 网关手机（root） | 启动 busybox httpd :8090，建好目录 |
 | `phone/cgi-bin/*` | 网关手机 | `cmd`（车机取命令）、`out`（车机回传输出）、`push`（电脑下发命令）、`log`（电脑读输出）、`clear`、`queue`、`upload`/`key`/`inlist`（文件上传通道） |
 | `mac/carcmd.sh` | 电脑 | 远程执行一条命令并打印输出（默认 60 秒超时） |
 | `mac/carpush.sh` / `mac/carpull.sh` | 电脑 | 推 / 拉文件（小文件走 base64，经命令通道） |
 | `mac/next_session.sh <step>` | 电脑 | 上车后的分步脚本：`hb`（心跳）`appops`（给沙发管家授权）`helper`（装助手）`puller`（装守护服务）`stop`（停守护）`usb`（切 USB 模式）… |
 | `mac/usb_adb.sh` | 电脑 | 尝试开启 USB ADB（切模式 + 预授权电脑公钥 + 起 adbd）；**待验证** |
+| `mac/wadb.sh` | 电脑 | **无线 ADB（不插线）**：走 Android 11 自带的「无线调试」TLS 通道。`status` 看状态；`on` 起 adbd + 信任当前热点 + 开无线调试（不弹窗）；`pair [密码]` 用自定密码开配对服务；`connect` / `relay P [Q]` 连接（Mac 不在热点上时经网关手机 USB 中继）；`keep` 钥匙永不过期；`off` 关。原理见根 README 方法 40；**待真车验证** |
+| `mac/tcpfwd/` | 网关手机 | `wadb.sh relay` 用的 TCP 转发器（Go 源码，脚本会自动交叉编译成 `tcpfwd_arm64` 推到手机） |
 
 `phone/` 下的脚本是 2026-12-03 从网关手机上取回的实际运行版本（之前仓库里的是按协议重写的），只补了注释和两处小改进：`push` 先写 `.tmp` 再改名、`clear` 同时清空队列（避免残留的旧命令被车机逐条执行）。2026-12-03 在网关手机（Android 16，root）上做过完整往返验证：Mac → 手机 httpd → 守护服务 → 守护脚本 v4 → 输出回传，单程 2~3 秒。
 
 ## 启动顺序
 
-1. 车机上：工程模式 →「以太网检测」→ `sh /sdcard/c2/daemon.sh`（首次需要；之后守护服务的无障碍服务会自动做这件事）。
+1. 车机上：工程模式 →「以太网检测」→ `sh /sdcard/c2/daemon.sh`（每次冷启动后做一次；之后守护服务开机时会**静默**拉起一个保活心跳，不弹任何页面，但防火墙自愈和全功能仍然需要这一步）。
    启动后它会：立刻关一次防火墙（`setprop vendor.sviptables.clear 0` 再 `1`）、发布心跳到系统属性 `debug.avalon.hb`（助手界面顶部「守护运行中」读的就是它）。
 2. 手机上：`sh /data/local/tmp/bridge/start.sh`。
 3. 电脑上（把脚本里的手机地址 `10.173.95.223` 改成你的）：

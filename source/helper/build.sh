@@ -1,8 +1,8 @@
 #!/bin/bash
 # build.sh — 构建 Avalon 车机助手 / 守护服务（不依赖 Gradle；链路：aapt2 link → javac → d8 → zip → zipalign → apksigner）
 #
-#   ./build.sh helper   → build/AvalonHelper25.apk   包名 com.autoai.appstore（助手界面，语音"打开应用商店"拉起的就是它）
-#   ./build.sh puller   → build/AvalonPuller11.apk   包名 com.avalon.puller（守护服务：命令桥 + 自动白名单 + 无障碍自启）
+#   ./build.sh helper   → build/AvalonHelper30.apk   包名 com.autoai.appstore（助手界面，语音"打开应用商店"拉起的就是它）
+#   ./build.sh puller   → build/AvalonPuller18.apk   包名 com.avalon.puller（守护服务：命令桥 + 自动白名单 + 静默拉起守护循环）
 #   ./build.sh all      → 两个都构建
 #
 # 签名：先设置环境变量 KS_PATH（签名库路径）、KS_PASS（口令）、KS_ALIAS（别名，默认 avalon）。生成方法：
@@ -23,8 +23,8 @@ KS="${KS_PATH:?请先设置 KS_PATH（签名库路径）、KS_PASS（口令）�
 build_one() {
   local target="$1" manifest out
   case "$target" in
-    helper) manifest="AndroidManifest_store25.xml"; out="AvalonHelper25.apk" ;;
-    puller) manifest="AndroidManifest_puller11.xml"; out="AvalonPuller11.apk" ;;
+    helper) manifest="AndroidManifest_store30.xml"; out="AvalonHelper30.apk" ;;
+    puller) manifest="AndroidManifest_puller18.xml"; out="AvalonPuller18.apk" ;;
     *) echo "用法: $0 helper|puller|all"; exit 1 ;;
   esac
   manifest="${MANIFEST:-$manifest}"; out="${OUT:-$out}"

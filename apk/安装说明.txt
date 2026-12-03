@@ -1,12 +1,14 @@
-Avalon 车机助手 v25  ·  Avalon 守护服务 v11            made by metty
+Avalon 车机助手 v30  ·  Avalon 守护服务 v18            made by metty
 适用：丰田 8155 车机（德赛西威 23MM 平台，Android 11）
 
 安装顺序
-  1. AvalonHelper25.apk  —— Avalon 车机助手（先装）
-  2. AvalonPuller11.apk  —— Avalon 守护服务（后装）
+  1. AvalonHelper30.apk  —— Avalon 车机助手（先装）
+  2. AvalonPuller18.apk  —— Avalon 守护服务（后装）
 
 两个安装包与车上已装的旧版本签名一致，可以直接覆盖安装。
-装完后：语音说「打开应用商店」打开助手，确认顶部「守护运行中」和「防秒删」是绿色。
+装完后：语音说「打开应用商店」打开助手，确认顶部「防秒删」是绿色。
+「守护」灯在冷启动后是黄色属于正常：守护服务开机只会静默拉起一个保活心跳；
+要让防火墙自愈和命令桥全功能可用，进一次工程模式「以太网检测」输入 sh /sdcard/c2/daemon.sh 回车即可。
 
 车上还没有装过助手？第一次安装需要用手机热点 + 网关，见仓库首页 README 的「安装」一节。
 文件校验值见 SHA256SUMS.txt。
