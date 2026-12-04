@@ -274,9 +274,9 @@
 | 15 | 助手加白名单 | ✅ | `WhiteAppsService` 事务 1 `addWhiteApp(ArrayList<String>)`，普通应用即可调用 |
 | 16 | 🏆 助手首次启动 | ✅ | 从未启动的应用收不到广播；桌面搜索表是静态 22 个包名；深链被导航吞掉。最终靠语音助手「打开应用商店」的显式组件名拉起 |
 | 17 | 助手联网 | ✅ | 被 OEM 防火墙拦截；工程模式里有防火墙开关（`setprop vendor.sviptables.clear 1`），关掉后恢复，重启后需重做 |
-| 18 | 🏆 **工程模式控制台** | ✅ | uid 1000 的命令执行。量产车上看不到入口，用助手的按钮 `startActivity` 拉起 |
+| 18 | 🏆 **工程模式控制台** | ✅ | uid 1000 的命令执行。量产车上看不到入口（需要息屏来回滑动唤出），用助手的按钮 `startActivity` 可直接拉起 |
 | 19 | 控制台直接 `pm install` | ❌ | system_app 域不允许执行 `app_process`，`pm/am/cmd` 都起不来 |
-| 20 | U 盘直装（社区工具「阿巴阿巴辅助」的做法：扫描 `/mnt/media_rw/usb0` 后 `pm install`） | ❌（本车未复现） | 本车 uid 1000 读 U 盘被 SELinux 拒绝（EACCES），且 `pm` 不可用。可能与固件版本或 USB 口有关 |
+| 20 | U 盘直装（扫描 `/mnt/media_rw/usb0` 后 `pm install`） | ❌（本车未复现） | 本车 uid 1000 读 U 盘被 SELinux 拒绝（EACCES），且 `pm` 不可用。可能与固件版本或 USB 口有关 |
 | 21 | 助手用文件选择器选 APK 安装 | ❌ | 车机没有 DocumentsUI，`ACTION_OPEN_DOCUMENT` 无处可去 |
 | 22 | 取文件 | ✅ | 车机没有文件选择器，另做一个 targetSdk 22 的后台组件（安装即有存储权限），从应用专属外部目录上传。它当时叫「取文件小包」，后来功能扩展成命令桥 + 自动白名单 + 自动拉起守护进程，改名为「守护服务」（包名仍是 `com.avalon.puller`） |
 
