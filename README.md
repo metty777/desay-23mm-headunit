@@ -27,7 +27,7 @@
 >
 > 目前做到的是：不 root、不刷机，在 23MM 平台上**安装任意第三方 APK**，并让它活下来；车机的应用层也搬进了电脑模拟器，方便在桌上调试。
 >
-> 没做到的还很多：真正的 root、不插线的无线 ADB（方案已核实到代码层，等真车验证）、车辆信号的完整读写……
+> 没做到的还很多：真正的 root、不插线的无线 ADB（方案已核实到代码层；12-04 上过一次车没通，复盘是工具干跑、方案未被证伪，待复验）、车辆信号的完整读写……
 >
 > 🤝 **开源出来，是希望有更多能人异士一起把它做下去**：欢迎各路大佬提 Issue / PR——尤其是其他车型和固件版本的实测、root 提权、无线 ADB、车辆信号这几条线。踩过的坑都写在下面了，别再踩一遍。
 >
@@ -307,7 +307,7 @@
 | 37 | 清单里 `TriggerReceiver` 的 intent-filter 拆分 | ✅ | U 盘挂载带 `scheme=file`，和开机/重装/指令放在同一个 filter 里时，不带 data 的广播全部匹配不到（助手发「修复网络」没反应的根本原因）。拆成两个 filter 后模拟器复验通过 |
 | 38 | 长按菜单 450ms 防误触 | ✅ | 菜单在手指还按着时弹出，抬手那一下会点中菜单项；弹出后 450ms 内忽略点击 |
 | 39 | 助手界面图标化 | ✅ | 应用宫格（第三方在前、车机自带在后）、工具页、日志页、顶部状态胶囊；全部图标是手写矢量图，启动图标是小汽车 + 星星。在 Android 11 车机模拟器（1920×720@160dpi）上逐页截图核对 |
-| 40 | **无线 ADB：框架「无线调试」TLS 通道** | ⏳ | 对着车机固件（services.jar / framework.jar / adbd / sepolicy）逐层核实，只差真车验证。要点：① `adbd` 是 init 的 disabled 服务，框架自己 `ctl.start` 被 SELinux 挡住（`ctl_adbd_prop` 只给了 usbd），但 uid 1000 守护进程 `setprop sys.usb.config adb` 能让 init 把它拉起来；② `IAdbManager` 事务 4 `allowWirelessDebugging(true, bssid)`：system_server 把当前热点写进可信网络表并写 `persist.adb.tls_server.enable=1`，adbd 轮询到就起 TLS 服务——**不弹窗、不需要配对码**；③ TLS 握手只认 `/data/misc/adb/adb_keys` 里的钥匙，不认就断，没有提示；事务 1 `allowDebugging` 必须有 pending 请求才生效，所以钥匙只能靠配对写进去；④ 事务 8 的配对码是随机数且只走受保护广播，拿不到；**事务 9（QR 配对）的密码由调用方指定** → `adb pair` 把电脑公钥写进 `adb_keys`；⑤ 配对端口从 `/proc/net/tcp6` 的 LISTEN 表 diff 出来。之后 `adb connect 车机:端口` 就是完整 adb shell。Mac 不在热点上时经网关手机 USB 中继（`tcpfwd` + `adb forward`）。脚本 `bridge/mac/wadb.sh status/on/pair/connect/relay/keep/off` |
+| 40 | **无线 ADB：框架「无线调试」TLS 通道** | ⏳ | 对着车机固件（services.jar / framework.jar / adbd / sepolicy）逐层核实，只差真车验证。要点：① `adbd` 是 init 的 disabled 服务，框架自己 `ctl.start` 被 SELinux 挡住（`ctl_adbd_prop` 只给了 usbd），但 uid 1000 守护进程 `setprop sys.usb.config adb` 能让 init 把它拉起来；② `IAdbManager` 事务 4 `allowWirelessDebugging(true, bssid)`：system_server 把当前热点写进可信网络表并写 `persist.adb.tls_server.enable=1`，adbd 轮询到就起 TLS 服务——**不弹窗、不需要配对码**；③ TLS 握手只认 `/data/misc/adb/adb_keys` 里的钥匙，不认就断，没有提示；事务 1 `allowDebugging` 必须有 pending 请求才生效，所以钥匙只能靠配对写进去；④ 事务 8 的配对码是随机数且只走受保护广播，拿不到；**事务 9（QR 配对）的密码由调用方指定** → `adb pair` 把电脑公钥写进 `adb_keys`；⑤ 配对端口从 `/proc/net/tcp6` 的 LISTEN 表 diff 出来。之后 `adb connect 车机:端口` 就是完整 adb shell。Mac 不在热点上时经网关手机 USB 中继（`tcpfwd` + `adb forward`）。脚本 `bridge/mac/wadb.sh status/on/pair/connect/relay/keep/off`。**2026-12-04 真车实测一次未通**：复盘确认当时的输出全是操作脚本的干跑回显——命令根本没发到车机，方案本身未被证伪。教训：干跑模式和真执行的回显长得一模一样，肉眼分不出来；上车第一步永远先验桥，`id` 回显 `uid=1000(system)` 才算贯通，之后每步先看身份再动手。执行脚本已加防呆（检测到干跑模式直接报错退出），待复验 |
 
 ### 4.5 🙋 车主自己试过的
 
@@ -361,7 +361,7 @@
 - 「防秒删」在车机管家进程重启后失效，重新打开助手即可；真正的保险是自动白名单。
 - 防火墙在每次冷启动后恢复；守护进程启动时和每 30 秒探测后都会重新关闭。冷启动后由守护服务静默拉起守护（puller uid10046 环境 = 保活心跳模式，防火墙自愈需要 uid1000，重启后进工程模式手动跑一次 `sh /sdcard/c2/daemon.sh` 恢复）。
 - 助手被重新安装（同包名升级）后，守护进程会中断，守护服务开机/装完会静默自动拉起（uid10046 保活心跳）。
-- 无线 ADB 尚未在真车上打通：USB 线路见方法 30；不插线的「无线调试」TLS 通道方案已核实到代码层（方法 40，`bridge/mac/wadb.sh`），等车机在线验证。
+- 无线 ADB 尚未在真车上打通：USB 线路见方法 30；不插线的「无线调试」TLS 通道方案已核实到代码层（方法 40，`bridge/mac/wadb.sh`）。12-04 上过一次车未通，复盘是操作脚本处于干跑模式（命令没真发到车机），方案未被证伪；复验时第一步先在桥上跑 `id`，确认回显 `uid=1000(system)` 再走后续流程。
 - 第 4.4 节的方法 35、36 已在代码层面确认并在 Android 11 模拟器上验证，尚未在真车上复验。
 
 ---
