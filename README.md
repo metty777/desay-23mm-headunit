@@ -48,6 +48,7 @@
 - [🤔 1. 为什么这台车这么难装第三方应用](#-1-为什么这台车这么难装第三方应用)
 - [🚗 2. 最终可行的路径](#-2-最终可行的路径)
 - [🔧 3. 助手怎么用（新手三步）](#-3-助手怎么用新手三步)
+  - [🩹 排障：装好了助手 / 沙发管家，点「安装」却没反应](#-排障装好了助手--沙发管家点安装却没反应)
 - [🧪 4. 尝试记录](#-4-尝试记录)
   - [4.1 🕸 第一轮（2026-11-28 ~ 11-30）：网络侧与 WebView](#41--第一轮2026-11-28--11-30网络侧与-webview)
   - [4.2 🎉 第二轮（2026-12-01）：SOTA 通道打通](#42--第二轮2026-12-01sota-通道打通)
@@ -212,7 +213,7 @@
 5. **首次启动**：从未启动过的应用收不到任何广播，深链和桌面搜索都拉不起来它；语音助手「打开应用商店」会**按显式组件名**启动 `com.autoai.appstore/com.autoai.appstore.home.ui.MainActivity`，所以助手里要有这个类。
 6. **工程模式**（`com.desaysv.dsvengmode`）以 uid 1000 运行，菜单里的「以太网检测」页就是一个命令控制台（按空格分词执行，只显示标准输出）。量产车上 ADB 开关一项因 EOL 判定完成而被隐藏，但属性可以直接设。
 7. uid 1000 **能做**：`cmd package install-create/install-write/install-commit`（会话流式安装）、`cmd appops set`、`cmd package grant`、`setprop vendor.sviptables.clear 1`、`setprop debug.*`、读写 `/data_fota`、启动 init 服务。
-   uid 1000 **不能做**：`pm install`（SELinux 不允许 system_app 执行 app_process）、`cmd settings put secure`（空指针）、写 U 盘、设置 `service.adb.tcp.port`。
+   uid 1000 **不能做**：「路径形式」的 `pm install <文件>`（要 system_server 自己读存储文件，SELinux 拒绝（EACCES）且报错被控制台吞掉；会话流式三步则畅通，见方法 25 与 12-06 里程碑）、`cmd settings put secure`（空指针）、写 U 盘、设置 `service.adb.tcp.port`。
 
 ---
 
@@ -243,6 +244,23 @@
 - 🛡️ **防秒删** = 给车机管家发它自己的调试广播（`debug=false`），卸载逻辑整个停掉。只在内存里生效，所以助手每次打开、每次装新应用都会重发一次。
 - ⚡ **自动白名单** = 应用装好的一瞬间（`PACKAGE_ADDED`），助手界面和守护服务里的常驻服务都会立刻调用 `WhiteAppsService.addWhiteApp`。
 - 📶 **修复网络** = 守护服务写一个 `/sdcard/c2/netfix` 标记，守护循环看到就把防火墙开关 `0 → 1` 切一次。
+
+### 🩹 排障：装好了助手 / 沙发管家，点「安装」却没反应
+
+症状：应用本身装上了、能打开，但它下载完 APK 后点「安装」没有任何反应（不弹窗、不报错）。原因：Android 8+ 每个应用各自的「允许安装未知应用」（`REQUEST_INSTALL_PACKAGES` 的 appops 开关）默认是 deny，而这台车机**没有权限弹窗、设置里也没有开关**，常规路径走不通——见第 1 节第二道锁。
+
+解决办法：工程模式「以太网检测」控制台（第 2 节，uid 1000）里直接输入下面**任一对应的一行**（实车验证过；放行**持久生效，重启不丢**）：
+
+```sh
+appops set com.shafa.markethd REQUEST_INSTALL_PACKAGES allow    # 沙发管家 HD
+appops set com.autoai.appstore REQUEST_INSTALL_PACKAGES allow   # 车机助手
+```
+
+- 控制台只显示标准输出，`appops set` 成功时不回显；用 `appops get com.shafa.markethd` 回读，看到 `REQUEST_INSTALL_PACKAGES: allow` 即成功。
+- 若提示名字不识别，用数字码同义命令：`appops set com.shafa.markethd 71 allow`。
+- 已按 [`source/bridge/README.md`](source/bridge/README.md) 建好命令桥的，电脑上跑 `source/bridge/mac/next_session.sh appops` 一条命令搞定并自动回验（即方法 26 的桥路径）。
+- 装其他带安装功能的工具，把包名换成它自己的即可（包必须已安装，未装的授不了——装完再跑一遍）。
+- 同类问题：应用要**存储等运行时权限**而车机不弹窗——同在控制台用 `pm grant <包名> android.permission.WRITE_EXTERNAL_STORAGE` 放行（`pm` 在这个 uid 1000 环境实测畅通，见方法 25 与 12-06 里程碑；守护脚本里就是用同款 `pm grant` 自动授权的）。
 
 ---
 
@@ -281,8 +299,8 @@
 | 16 | 🏆 助手首次启动 | ✅ | 从未启动的应用收不到广播；桌面搜索表是静态 22 个包名；深链被导航吞掉。最终靠语音助手「打开应用商店」的显式组件名拉起 |
 | 17 | 助手联网 | ✅ | 被 OEM 防火墙拦截；工程模式里有防火墙开关（`setprop vendor.sviptables.clear 1`），关掉后恢复，重启后需重做 |
 | 18 | 🏆 **工程模式控制台** | ✅ | uid 1000 的命令执行。量产车上看不到入口（需要息屏来回滑动唤出），用助手的按钮 `startActivity` 可直接拉起 |
-| 19 | 控制台直接 `pm install` | ❌ | system_app 域不允许执行 `app_process`，`pm/am/cmd` 都起不来 |
-| 20 | U 盘直装（扫描 `/mnt/media_rw/usb0` 后 `pm install`） | ❌（本车未复现） | 本车 uid 1000 读 U 盘被 SELinux 拒绝（EACCES），且 `pm` 不可用。可能与固件版本或 USB 口有关 |
+| 19 | 控制台直接 `pm install` | ❌ | 当时判断「system_app 域不允许执行 app_process，`pm`/`am`/`cmd` 都起不来」。**12-06 原厂车复验修正**：`pm` 在 uid 1000 下能跑（控制台 `sh` 脚本三步流实装成功，见里程碑），失败真因是**路径形式**——`pm install <路径>` 要 system_server 自己读存储里的文件，SELinux 拒绝（EACCES），且报错走 stderr 被控制台吞掉，表面就是「没反应」。正确做法见方法 25 |
+| 20 | U 盘直装（扫描 `/mnt/media_rw/usb0` 后 `pm install`） | ❌（本车未复现） | 本车 uid 1000 读 U 盘被 SELinux 拒绝（EACCES）——就算 `pm` 能起也读不到文件（`pm` 可用性见方法 19 的 12-06 修正）。可能与固件版本或 USB 口有关 |
 | 21 | 助手用文件选择器选 APK 安装 | ❌ | 车机没有 DocumentsUI，`ACTION_OPEN_DOCUMENT` 无处可去 |
 | 22 | 取文件 | ✅ | 车机没有文件选择器，另做一个 targetSdk 22 的后台组件（安装即有存储权限），从应用专属外部目录上传。它当时叫「取文件小包」，后来功能扩展成命令桥 + 自动白名单 + 自动拉起守护进程，改名为「守护服务」（包名仍是 `com.avalon.puller`） |
 
@@ -293,7 +311,7 @@
 | 23 | 🏆 **命令桥**（手机 HTTP 队列 ↔ 车机守护服务 ↔ uid 1000 守护进程 ↔ 电脑脚本） | ✅ | 之后所有操作都在电脑上远程完成，不再需要在车机屏幕上点 |
 | 24 | 守护进程里直接跑 `cmd` 工具 | ✅ | 报错 `Failed transaction` 的根因：SELinux 不允许 system_server 接收 FUSE 文件描述符；把命令包进管道即可 |
 | 25 | 用 `cmd package install-create/write/commit` 安装 | ✅ | 绕开 `pm`，守护进程可自行安装/升级助手，不再依赖 SOTA |
-| 26 | 给沙发管家开「允许安装未知应用」 | ✅ | `cmd appops set com.shafa.markethd REQUEST_INSTALL_PACKAGES allow` |
+| 26 | 给沙发管家开「允许安装未知应用」 | ✅ | `appops set com.shafa.markethd REQUEST_INSTALL_PACKAGES allow`（名字形不识别时数字码 `appops set com.shafa.markethd 71 allow`）。工程模式控制台直接输入即可（实车验证），持久生效；助手自身（`com.autoai.appstore`）同理。已建命令桥的用 `next_session.sh appops` 一条命令自动回验 |
 | 27 | 沙发管家 | ✅ | 车机版可正常安装软件；电视版装错后 UI 不适配 |
 | 28 | 甲壳虫 ADB 助手 | ❌ | 装上了，但对开启 ADB 没有帮助 |
 | 29 | 🏆 **无障碍自动恢复** | ✅ | 守护进程被杀后约 2~3 分钟，守护服务自动进入工程模式把守护重新拉起（实机验证）。**v18 起已移除**——自动开页面太扰人，改纯静默守护 |
@@ -451,6 +469,8 @@
 | `● 防秒删` | 车机管家的卸载开关 | 点一下打开；每次打开助手也会自动打开 |
 
 更细的说明见上面的 [3. 助手怎么用](#-3-助手怎么用新手三步)。
+
+> 🩹 **商店里点「安装」没反应？** 那是「允许安装未知应用」权限默认被关，车机又没有弹窗可以点——解决办法见 [第 3 节排障](#-排障装好了助手--沙发管家点安装却没反应)，控制台一行命令放行，持久生效。
 
 ---
 
