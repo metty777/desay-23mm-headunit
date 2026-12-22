@@ -497,6 +497,7 @@ appops set com.autoai.appstore REQUEST_INSTALL_PACKAGES allow   # 车机助手
 
 - 冻柠不加冰
 - 单吊一筒_
+- 小毛驴车品
 
 ---
 
