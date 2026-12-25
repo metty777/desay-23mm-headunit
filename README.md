@@ -499,6 +499,7 @@ appops set com.autoai.appstore REQUEST_INSTALL_PACKAGES allow   # 车机助手
 - 单吊一筒_
 - 小毛驴车品
 - 孙肥宅
+- 格式化
 
 ---
 
